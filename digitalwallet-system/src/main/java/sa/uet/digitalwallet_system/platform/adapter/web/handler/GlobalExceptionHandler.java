@@ -20,7 +20,12 @@ import java.util.Set;
 import java.util.UUID;
 
 @RestControllerAdvice
+@lombok.extern.slf4j.Slf4j
 public class GlobalExceptionHandler {
+    private final sa.uet.digitalwallet_system.platform.api.observability.CorrelationIdProvider correlationIds;
+    public GlobalExceptionHandler(org.springframework.beans.factory.ObjectProvider<sa.uet.digitalwallet_system.platform.api.observability.CorrelationIdProvider> providers) {
+        this.correlationIds=providers.getIfAvailable(sa.uet.digitalwallet_system.platform.observability.MdcCorrelationIdProvider::new);
+    }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRequest(Exception ex, HttpServletRequest request) {
@@ -59,7 +64,23 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request", request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleMissingResource(Exception ex,HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.NOT_FOUND,"Resource not found",request.getRequestURI(),null);
+    }
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleWrongMethod(org.springframework.web.HttpRequestMethodNotSupportedException ex,HttpServletRequest request) {
+        var response=buildErrorResponse(HttpStatus.METHOD_NOT_ALLOWED,"Method not allowed",request.getRequestURI(),null);
+        response.getBody().setCode("METHOD_NOT_ALLOWED");
+        return ResponseEntity.status(response.getStatusCode()).headers(ex.getHeaders()).body(response.getBody());
+    }
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleDenied(Exception ex,HttpServletRequest request) {
+        var response=buildErrorResponse(HttpStatus.FORBIDDEN,"Access denied",request.getRequestURI(),null);
+        response.getBody().setCode("FORBIDDEN");return response;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -78,7 +99,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), request.getRequestURI(), null);
+        var response=buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request.getRequestURI(), null);
+        try {
+            log.error("request_failed traceId={} diagnostic={}",response.getBody().getTraceId(),
+                    sa.uet.digitalwallet_system.platform.observability.SafeExceptionDiagnostic.render(ex));
+        } catch(RuntimeException ignored) { /* A diagnostic backend must not replace the safe error response. */ }
+        return response;
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String path, Map<String, String> errors) {
@@ -91,7 +117,7 @@ public class GlobalExceptionHandler {
                 .errors(errors)
                 .code(status == HttpStatus.BAD_REQUEST ? "INVALID_REQUEST" : status == HttpStatus.CONFLICT ? "CONCURRENT_UPDATE" : status == HttpStatus.NOT_FOUND ? "RESOURCE_NOT_FOUND" : status == HttpStatus.UNAUTHORIZED ? "UNAUTHENTICATED" : "INTERNAL_ERROR")
                 .retryable(status == HttpStatus.CONFLICT || status.is5xxServerError())
-                .traceId(UUID.randomUUID().toString())
+                .traceId(correlationIds.currentOrCreate())
                 .build();
         return ResponseEntity.status(status).body(body);
     }

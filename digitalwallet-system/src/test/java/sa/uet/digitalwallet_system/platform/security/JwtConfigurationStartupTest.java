@@ -41,6 +41,17 @@ class JwtConfigurationStartupTest {
             assertThat(tokens.issue(7L, "alice", "ROLE_USER").type()).isEqualTo("Bearer");
         }
     }
+    @Test
+    void developmentProfileHasNoEmbeddedFallbackAndRequiresItsOwnExternalSecret() throws Exception {
+        var properties=org.springframework.core.io.support.PropertiesLoaderUtils.loadProperties(
+                new org.springframework.core.io.ClassPathResource("application-dev.properties"));
+        MockEnvironment environment=new MockEnvironment();
+        properties.forEach((key,value) -> environment.setProperty(key.toString(),value.toString()));
+        assertThatThrownBy(() -> start(environment)).isInstanceOf(BeanCreationException.class)
+                .hasStackTraceContaining("Could not resolve placeholder 'APP_JWT_SECRET'");
+        environment.setProperty("APP_JWT_SECRET","separate-dev-test-only-secret-0123456789abcdef");
+        try(var context=start(environment)) { assertThat(context.getBean(JwtTokenService.class)).isNotNull(); }
+    }
 
     private MockEnvironment environmentWith(String secret) {
         return new MockEnvironment().withProperty("app.jwt.secret", secret)

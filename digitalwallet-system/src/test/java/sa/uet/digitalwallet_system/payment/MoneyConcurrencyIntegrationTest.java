@@ -31,6 +31,18 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class MoneyConcurrencyIntegrationTest extends PaymentDatabaseHttpTestSupport {
+    @Autowired io.micrometer.core.instrument.MeterRegistry metrics;
+    Map<String,Double> metricSnapshot() {
+        var result=new HashMap<String,Double>();
+        for(var signal:sa.uet.digitalwallet_system.payment.application.port.out.PaymentObservationPort.Signal.values()) {
+            String name=signal.name().toLowerCase(Locale.ROOT);
+            result.put(name,metrics.get("digitalwallet.payment.events").tags("operation","transfer","event",name).counter().count());
+        }
+        return result;
+    }
+    void metricDelta(Map<String,Double> before,Map<String,Double> expected) {
+        metricSnapshot().forEach((signal,count) -> assertThat(count-before.get(signal)).as(signal).isEqualTo(expected.getOrDefault(signal,0.0)));
+    }
     @MockitoSpyBean WalletPostingApi posting;
     @MockitoSpyBean SaveWalletPort saves;
     @MockitoSpyBean SaveTransactionPort history;
@@ -198,6 +210,7 @@ class MoneyConcurrencyIntegrationTest extends PaymentDatabaseHttpTestSupport {
         assertThat(total()).isEqualTo(BigInteger.valueOf(1500));
     }
     @Test void threeOptimisticAttemptsAreBoundedAndDoNotLeaveWrites() throws Exception {
+        var metricsBefore=metricSnapshot();
         var contexts=recordAttemptContexts();
         doAnswer(call -> { call.callRealMethod(); throw new OptimisticLockingFailureException("injected stale after debit"); })
                 .when(saveTarget).save(any(Wallet.class));
@@ -212,6 +225,7 @@ class MoneyConcurrencyIntegrationTest extends PaymentDatabaseHttpTestSupport {
         assertThat(contexts).hasSize(3);
         var distinct=Collections.newSetFromMap(new IdentityHashMap<EntityManager,Boolean>()); distinct.addAll(contexts); assertThat(distinct).hasSize(3);
         verify(delayTarget).pauseBeforeRetry(2); verify(delayTarget).pauseBeforeRetry(3); noEffects();
+        metricDelta(metricsBefore,Map.of("attempt",3.0,"optimistic_conflict",3.0,"retry",2.0,"rejected",1.0,"exhausted",1.0));
     }
     @Test void recognizedDeadlockFailureIsRetriedAfterRollback() {
         var attempts=new AtomicInteger();
@@ -222,6 +236,7 @@ class MoneyConcurrencyIntegrationTest extends PaymentDatabaseHttpTestSupport {
         assertThat(balance(11)).isEqualTo(900); assertThat(count("transactions")).isEqualTo(1); assertThat(count("idempotency_requests")).isEqualTo(1);
     }
     @Test void actualMysqlDeadlockRetriesOnlyAfterTheVictimTransactionRollsBack() throws Exception {
+        var metricsBefore=metricSnapshot();
         for(int i=0;i<30;i++) jdbc.update("INSERT INTO users(id,username,password_hash,full_name,email,role,created_at) VALUES (?,?,'hash','Deadlock fixture',?,'ROLE_USER',UTC_TIMESTAMP())",4000+i,"deadlock"+i,"deadlock"+i+"@example.test");
         var holderReady=new CountDownLatch(1); var sourceWritten=new CountDownLatch(1);
         var externalAttempted=new CountDownLatch(1); var holderFinished=new CountDownLatch(1);
@@ -270,6 +285,7 @@ class MoneyConcurrencyIntegrationTest extends PaymentDatabaseHttpTestSupport {
         assertThat(balance(11)).isEqualTo(900); assertThat(balance(22)).isEqualTo(600);
         assertThat(count("transactions")).isEqualTo(1); assertThat(count("idempotency_requests")).isEqualTo(1);
         assertThat(total()).isEqualTo(BigInteger.valueOf(1500));
+        metricDelta(metricsBefore,Map.of("attempt",2.0,"deadlock",1.0,"retry",1.0,"committed",1.0,"event_committed",1.0));
     }
 
     @Test void moneyOverflowIsNotRetriedAndDoesNotPersistAKey() throws Exception {

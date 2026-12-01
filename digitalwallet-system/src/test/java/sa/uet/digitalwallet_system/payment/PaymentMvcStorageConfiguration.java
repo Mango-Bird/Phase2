@@ -14,8 +14,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class PaymentMvcStorageConfiguration {
     // MVC slices verify HTTP contracts only; real transactional append is covered by MySQL suites.
     @Bean sa.uet.digitalwallet_system.payment.application.PaymentEventPublisher events() {
-        return new sa.uet.digitalwallet_system.payment.application.PaymentEventPublisher(event -> {},
-                new sa.uet.digitalwallet_system.platform.observability.MdcCorrelationIdProvider());
+        // MVC slices have no transaction; no committed-event callback belongs in this HTTP-only fixture.
+        return org.mockito.Mockito.mock(sa.uet.digitalwallet_system.payment.application.PaymentEventPublisher.class);
+    }
+    @Bean sa.uet.digitalwallet_system.platform.api.observability.CorrelationIdProvider correlations() {
+        return new sa.uet.digitalwallet_system.platform.observability.MdcCorrelationIdProvider();
+    }
+    @Bean PaymentObservationPort observations() {
+        return new PaymentObservationPort() {
+            public void signal(PaymentOperation operation,Signal signal) {}
+            public void committedEvent(PaymentOperation operation,java.util.UUID event,java.util.UUID reference,String correlation) {}
+        };
     }
     @Bean PaymentRetryDelayPort retryDelay() { return attempt -> {}; }
     @Bean PaymentFlushPort flush() { return () -> {}; }

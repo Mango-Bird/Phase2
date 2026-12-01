@@ -46,12 +46,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authorities.add(new SimpleGrantedAuthority(prefixed));
                 authorities.add(new SimpleGrantedAuthority(prefixed.substring(5)));
             }
-            if (claims.getSubject() != null) {
-                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                        Long.parseLong(claims.getSubject()), null, authorities));
-            }
+            if(claims.getSubject()==null) throw new IllegalArgumentException("Missing actor");
+            long actor=Long.parseLong(claims.getSubject());
+            if(actor<=0) throw new IllegalArgumentException("Invalid actor");
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, null, authorities));
         } catch (JwtException | IllegalArgumentException ex) {
-            log.debug("JWT authentication rejected: {}", ex.getMessage());
+            SecurityContextHolder.clearContext();
+            log.debug("JWT authentication rejected");
         }
     }
 }

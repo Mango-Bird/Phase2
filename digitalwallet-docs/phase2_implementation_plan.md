@@ -437,11 +437,11 @@ Không commit dump chứa secret/PII hoặc artifact tải quá lớn; dùng see
 | C02-CI | A | MERGED + VERIFIED | CI/rulesets hoạt động; bảo trì theo mỗi SHA |
 | C02-B | B | MERGED (PR #7) | Flyway V1 + MySQL harness; migrations đã applied không được sửa |
 | C03-B / C03-A | B rồi A | MERGED (PR #8 / #9) | Native modules + UTC/gate fixes đã merge; C04-A có thể triển khai |
-| C04-A / C05-A | A | C04-A MERGED (PR #10); C05-A LOCAL VERIFIED / CHỜ CI + A | Money invariants/row locks/bounded retry; xem C05-A-r1 và candidate PR, A tự nghiệm thu |
+| C04-A / C05-A | A | C04-A MERGED (PR #10); C05-A MERGED PR #11 | Money invariants/row locks/bounded retry; xem C05-A-r1 và candidate PR, A tự nghiệm thu |
 | C06-B / C06-A | B rồi A | C06-B MERGED PR #12; C06-A MERGED PR #14 | Atomic append từ verified posting snapshots; replay không append; xem C06-A-r1 |
 | C07-B | B | TODO | Worker/inbox/recovery, A review |
-| C08-A | A | LOCAL VERIFIED / CHỜ CI + A | v2 bounded cursor/detail, legacy v1 deprecated; 100k OR/UNION evidence, no new index; C08-A-r1 |
-| C09-A / C09-B | A / B | TODO / C09-B MERGED PR #13 | A tiếp tục ownership/security; B infrastructure đã merge |
+| C08-A | A | MERGED PR #15 | v2 bounded cursor/detail, legacy v1 deprecated; 100k OR/UNION evidence, no new index; C08-A-r1 |
+| C09-A / C09-B | A / B | C09-A LOCAL VERIFIED / CHỜ CI + A / C09-B MERGED PR #13 | A: safe errors/trace, JWT identity, bounded Payment telemetry và artifact guard; C09-A-r1 |
 | C10-B / C11-B | B | TODO | Reconciliation / benchmark cuối, A review |
 | C12-B / C12-A | B / A | TODO | B bàn giao vận hành, A release |
 
