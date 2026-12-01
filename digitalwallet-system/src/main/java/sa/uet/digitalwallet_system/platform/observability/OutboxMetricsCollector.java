@@ -83,7 +83,7 @@ public final class OutboxMetricsCollector implements SmartLifecycle {
             lastSuccessful.set(candidate);
             return true;
         } catch (RuntimeException failure) {
-            log.debug("Outbox metrics collection failed; retaining last successful snapshot", failure);
+            log.debug("Outbox metrics collection failed; retaining last successful snapshot diagnostic={}", SafeExceptionDiagnostic.render(failure));
             return false;
         } finally {
             collecting.set(false);

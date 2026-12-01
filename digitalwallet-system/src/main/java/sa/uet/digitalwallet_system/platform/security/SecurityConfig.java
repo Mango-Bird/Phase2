@@ -17,6 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration @EnableWebSecurity @RequiredArgsConstructor
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtFilter;
+    private final org.springframework.beans.factory.ObjectProvider<sa.uet.digitalwallet_system.platform.api.observability.CorrelationIdProvider> correlationIds;
     @Bean SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -32,8 +33,8 @@ public class SecurityConfig {
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class).build();
     }
     private static final com.fasterxml.jackson.databind.ObjectMapper ERROR_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    private static void authError(HttpServletResponse response, String path, int status, String error, String message) throws java.io.IOException {
-        String trace = java.util.UUID.randomUUID().toString();
+    private void authError(HttpServletResponse response, String path, int status, String error, String message) throws java.io.IOException {
+        String trace = correlationIds.getIfAvailable(sa.uet.digitalwallet_system.platform.observability.MdcCorrelationIdProvider::new).currentOrCreate();
         response.setContentType("application/json"); response.setStatus(status);
         response.getWriter().write(ERROR_JSON.writeValueAsString(java.util.Map.of(
                 "timestamp", java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).toString(),

@@ -20,4 +20,17 @@ class JwtRoundTripTest {
                     .anyMatch(a -> a.getAuthority().equals("ROLE_USER")));
         } finally { SecurityContextHolder.clearContext(); }
     }
+    @Test void invalidSignedIdentityClearsPriorAuthentication() throws Exception {
+        var service=new JwtTokenService(SECRET,86400000L);var filter=new JwtAuthenticationFilter(SECRET);
+        try {
+            for(String subject:java.util.Arrays.asList(null,"not-a-number","0","-1")) {
+                var valid=new MockHttpServletRequest();valid.addHeader("Authorization","Bearer "+service.issue(42L,"alice","ROLE_USER").value());
+                filter.doFilter(valid,new MockHttpServletResponse(),(req,res) -> {});assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+                var invalid=new MockHttpServletRequest();
+                invalid.addHeader("Authorization","Bearer "+io.jsonwebtoken.Jwts.builder().subject(subject).signWith(service.key()).compact());
+                filter.doFilter(invalid,new MockHttpServletResponse(),(req,res) -> {});
+                assertNull(SecurityContextHolder.getContext().getAuthentication());
+            }
+        } finally { SecurityContextHolder.clearContext(); }
+    }
 }

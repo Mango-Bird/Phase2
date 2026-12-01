@@ -65,6 +65,10 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Audit the exact production artifact, including resources, for packaged signing material.
+	dependsOn tasks.named('bootJar')
+	inputs.file(tasks.named('bootJar').flatMap { it.archiveFile }).withPropertyName('c09ProductionJar')
+	systemProperty 'c09.application.jar', tasks.named('bootJar').get().archiveFile.get().asFile.absolutePath
 	// Test-process-only signing material. Runtime and deployment configuration still require APP_JWT_SECRET.
 	environment 'APP_JWT_SECRET', 'test-only-signing-key-never-use-in-production-2026'
 	// Avoid a fixed management-port collision when multiple Spring test contexts are created.

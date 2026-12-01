@@ -251,6 +251,16 @@ Chi tiết nghiệm thu, kế hoạch truy vấn và tương thích: [C08-A-r1](
 
 ## 7. Tài liệu API
 
+### C09-A runtime — error privacy và correlation
+
+- ErrorResponse giữ shape hiện tại; `traceId` dùng cùng UUID đã normalize/generate tại ingress trong `X-Correlation-ID`, kể cả lỗi auth. Header correlation không hợp lệ được thay UUID; không phản chiếu giá trị tùy ý vào logs.
+- Generic 500 trả message `Internal server error`, code `INTERNAL_ERROR`; không trả exception message, SQL, stack hoặc credentials. Unclassified IllegalArgument 400 dùng `Invalid request`; typed business failure và field validation giữ message/code đã review.
+- Route không tồn tại trả 404; method không hỗ trợ trả 405 kèm `Allow`; access denied trả 403. Không dùng generic 500 để mô tả những trường hợp này.
+- JWT thiếu/invalid/expired/wrong-signature hoặc subject thiếu/malformed/nonpositive không authenticate. Success/receipt replay body không thêm trace field và vẫn byte-for-byte theo snapshot; correlation header của request replay có thể mới, event gốc không đổi.
+- Default và dev profile đều yêu cầu external `APP_JWT_SECRET`, không có shared dev key trong artifact. Dev cung cấp key riêng; xem [C09-A runbook](phase2/runbooks/c09-a-security-observability.md).
+
+Chi tiết kiểm tra log/metric và quyền đọc: [C09-A-r1](phase2/contracts/C09-A-r1.md).
+
 - Khi chạy backend theo cấu hình mặc định: `GET /v3/api-docs` và giao diện `/swagger-ui.html`.
 - Profile `dev` cấu hình đường dẫn JSON thành `/api-docs`.
 - Bản OpenAPI JSON đã lưu trong repo: [`swaggerAPI/api-docs.json`](swaggerAPI/api-docs.json).
