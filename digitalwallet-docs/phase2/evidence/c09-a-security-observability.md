@@ -31,3 +31,13 @@ cd D:\SAUETDigitalWallet
 - After removing the packaged dev fallback and adding the artifact/profile tests, targeted rerun: **12/12 PASS**, zero failures/errors/skips. This rebuilt bootJar and passed the exact-artifact guard; includes startup (4), artifact (1), safe diagnostics (3), JWT round-trip/context (2), real MySQL deadlock and exhaustion metric checks (2).
 - No further business logic changed after full regression; final CI must include the two new profile/artifact tests: **339 expected**. Required head/run/artifact results recorded in PR body after completion.
 - Harness **18/18 PASS**. No throughput/latency benchmark claim.
+
+## PR #16 review correction — Hibernate 7 JDBC logging
+
+The reviewed class-name SqlExceptionHelper OFF setting did not disable Hibernate 7 subsystem loggers. Added explicit OFF defaults for `org.hibernate.orm.jdbc.error` and `org.hibernate.orm.jdbc.warn`.
+
+Regression `realJpaMysqlConstraintMessageIsSuppressedByHibernate7LoggerDefaults` persists duplicate synthetic reference values through the real JPA EntityManager inside the Payment transaction. It checks actual MySQL error 1062 / SQLState 23000 and confirms the raw JDBC message contains the private marker. A positive control enables both categories and proves the actual Hibernate dependency logs the marker; restoring application defaults removes it from captured root/application logs and the HTTP response. Sanitized diagnostics retain state/vendor code, HTTP trace stays correlated, and both attempts roll back money/history/receipt/outbox. Test restores logger levels/appenders in finally.
+
+Final review-head CI expected **340 tests** (one new regression); see PR body for exact head/run evidence.
+
+Local review regression: `gradlew.bat test --tests '*PaymentSecurityObservabilityIntegrationTest' --no-daemon` — **8/8 PASS**, 0 failures/errors/skips.

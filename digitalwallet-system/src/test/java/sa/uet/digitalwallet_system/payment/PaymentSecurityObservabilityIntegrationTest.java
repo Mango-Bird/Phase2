@@ -28,6 +28,7 @@ class PaymentSecurityObservabilityIntegrationTest extends PaymentDatabaseHttpTes
     @MockitoSpyBean SaveTransactionPort history;
     @MockitoSpyBean PaymentObservationPort observations;
     @Autowired MeterRegistry registry;
+    @jakarta.persistence.PersistenceContext jakarta.persistence.EntityManager entityManager;
     SaveTransactionPort historyTarget;
     PaymentObservationPort observationTarget;
     final Map<Logger,Level> levels=new LinkedHashMap<>();
@@ -71,6 +72,62 @@ class PaymentSecurityObservabilityIntegrationTest extends PaymentDatabaseHttpTes
         var failure=logs.list.stream().filter(e -> e.getFormattedMessage().startsWith("request_failed")).findFirst().orElseThrow();
         assertThat(failure.getThrowableProxy()).isNull();assertThat(failure.getMDCPropertyMap()).containsEntry("correlationId",correlation);
         assertThat(balance(11)).isEqualTo(1000);assertThat(count("transactions")).isZero();assertThat(count("idempotency_requests")).isZero();assertThat(count("outbox_events")).isZero();
+    }
+    @Test void realJpaMysqlConstraintMessageIsSuppressedByHibernate7LoggerDefaults() throws Exception {
+        String marker="C09_PRIVATE_DUPLICATE_REFERENCE";
+        var rawFailure=new java.util.concurrent.atomic.AtomicReference<java.sql.SQLException>();
+        doAnswer(call -> {
+            try {
+                for(int i=0;i<2;i++) {
+                    var row=new sa.uet.digitalwallet_system.payment.adapter.out.persistence.entity.TransactionJpaEntity();
+                    row.setReferenceCode(marker);row.setType("TOPUP");row.setTargetWalletId(11L);
+                    row.setLinkedBankAccountId(31L);row.setAmount(100L);row.setCreatedAt(java.time.LocalDateTime.now());
+                    entityManager.persist(row);entityManager.flush();
+                }
+                throw new AssertionError("Expected real MySQL unique constraint violation");
+            } catch(RuntimeException failure) {
+                for(Throwable cause=failure;cause!=null;cause=cause.getCause())
+                    if(cause instanceof java.sql.SQLException sql) rawFailure.set(sql);
+                throw failure;
+            }
+        }).when(historyTarget).save(any());
+        var root=(Logger)LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        var categories=List.of((Logger)LoggerFactory.getLogger("org.hibernate.orm.jdbc.error"),
+                (Logger)LoggerFactory.getLogger("org.hibernate.orm.jdbc.warn"));
+        var original=categories.stream().map(Logger::getLevel).toList();
+        assertThat(original).containsExactly(Level.OFF,Level.OFF);
+        root.addAppender(logs);
+        try {
+            // Positive control: the real dependency emits the private duplicate value when enabled.
+            categories.forEach(logger -> logger.setLevel(Level.WARN));
+            assertThat(send(port,101,"topup","constraint-control",TOPUP).statusCode()).isEqualTo(500);
+            assertThat((Throwable)rawFailure.get()).isNotNull();
+            assertThat(rawFailure.get().getErrorCode()).isEqualTo(1062);
+            assertThat(rawFailure.get().getSQLState()).isEqualTo("23000");
+            assertThat(rawFailure.get().getMessage()).contains(marker);
+            assertThat(logs.list).anySatisfy(event -> {
+                assertThat(event.getLoggerName()).isEqualTo("org.hibernate.orm.jdbc.error");
+                assertThat(event.getFormattedMessage()).contains(marker);
+            });
+            logs.list.clear();rawFailure.set(null);
+            for(int i=0;i<categories.size();i++) categories.get(i).setLevel(original.get(i));
+            String correlation=UUID.randomUUID().toString();
+            var response=request("POST","/api/v1/transactions/topup",token(101),correlation,"constraint-private",TOPUP);
+            correlatedError(response,500,correlation);
+            assertThat((Throwable)rawFailure.get()).isNotNull();
+            assertThat(rawFailure.get().getErrorCode()).isEqualTo(1062);
+            assertThat(rawFailure.get().getMessage()).contains(marker);
+            assertThat(response.body()).doesNotContain(marker,"Duplicate entry");
+            assertThat(formatted()).contains("request_failed","state=23000","vendor=1062")
+                    .doesNotContain(marker,"Duplicate entry");
+            assertThat(logs.list).allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
+            assertThat(balance(11)).isEqualTo(1000);
+            assertThat(count("transactions")).isZero();assertThat(count("idempotency_requests")).isZero();
+            assertThat(count("outbox_events")).isZero();
+        } finally {
+            root.detachAppender(logs);
+            for(int i=0;i<categories.size();i++) categories.get(i).setLevel(original.get(i));
+        }
     }
     @Test void retryReplayAndEventLogsUseOneCorrelationWithBoundedMetricTags() throws Exception {
         var baseline=new HashMap<String,Double>();
