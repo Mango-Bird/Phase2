@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,6 +80,7 @@ class C07OutageRecoveryAcceptanceTest {
         }
         load.shutdown();
         assertThat(load.awaitTermination(60, TimeUnit.SECONDS)).isTrue();
+        awaitDeadline(campaignStarted + TimeUnit.SECONDS.toNanos(OUTAGE_SECONDS));
         Duration outage = Duration.ofNanos(System.nanoTime() - campaignStarted);
 
         long backlog = count("SELECT COUNT(*) FROM outbox_events WHERE status='PENDING'");
@@ -93,17 +95,21 @@ class C07OutageRecoveryAcceptanceTest {
                 failures.get(), failureTypes, backlog);
 
         long drainStarted = System.nanoTime();
+        AtomicBoolean draining = new AtomicBoolean(true);
         try (ExecutorService drainers = Executors.newFixedThreadPool(4)) {
             Callable<Void> drain = () -> {
-                while (count("SELECT COUNT(*) FROM outbox_events WHERE status IN ('PENDING','CLAIMED')") > 0) {
-                    worker.pollOnce();
-                }
+                while (draining.get()) worker.pollOnce();
                 return null;
             };
-            List<Future<Void>> results = drainers.invokeAll(java.util.Collections.nCopies(4, drain),
-                    2, TimeUnit.MINUTES);
-            assertThat(results).noneMatch(Future::isCancelled);
-            for (Future<Void> result : results) result.get();
+            List<Future<Void>> results = new java.util.ArrayList<>();
+            for (int index = 0; index < 4; index++) results.add(drainers.submit(drain));
+            long drainDeadline = drainStarted + Duration.ofMinutes(2).toNanos();
+            while (count("SELECT COUNT(*) FROM outbox_events WHERE status IN ('PENDING','CLAIMED')") > 0
+                    && System.nanoTime() < drainDeadline) {
+                TimeUnit.MILLISECONDS.sleep(100);
+            }
+            draining.set(false);
+            for (Future<Void> result : results) result.get(30, TimeUnit.SECONDS);
         }
         Duration drainDuration = Duration.ofNanos(System.nanoTime() - drainStarted);
 
@@ -181,4 +187,11 @@ class C07OutageRecoveryAcceptanceTest {
     private long count(String sql) { return jdbc.queryForObject(sql, Long.class); }
     private static String key(int sequence) { return "c07-qa05-" + sequence; }
     private static String walletNumber(int index) { return "C07W" + String.format("%016d", index); }
+
+    private static void awaitDeadline(long deadlineNanos) throws InterruptedException {
+        long remaining;
+        while ((remaining = deadlineNanos - System.nanoTime()) > 0) {
+            TimeUnit.NANOSECONDS.sleep(remaining);
+        }
+    }
 }

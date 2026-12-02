@@ -35,3 +35,7 @@ Full backend suite được ghi dưới đây; GitHub required CI được cập
 ## Full backend regression
 
 `./gradlew test --no-daemon` → **PASS** trong 13m55s: 349 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite chạy lại nguyên vẹn: outage 300.018 s, backlog 15.000, drain 83.723 s, 15.000 DONE, 22.500 notification và 0 duplicate.
+
+CI push run `46857027544` trên Linux phát hiện test pacing đặt request cuối ở 299.990 s: runner nhanh đo outage `4m59.997918231s`, thiếu 2,082 ms và fail đúng assertion 5 phút. Windows chậm hơn vô tình vượt mốc nên không tái hiện. Fix giữ worker disabled đến deadline monotonic `start + 300s` sau khi load tasks hoàn tất; không tăng timeout, giảm tải hoặc nới SLA.
+
+Sau fix, worker loops không còn tự chạy `COUNT(*)` sau mỗi batch; coordinator kiểm tra trạng thái tập trung mỗi 100 ms, giống production scheduler hơn và loại tải đo nhân tạo. Targeted QA05 PASS với drain 81.924 s. Full suite cuối PASS trong 15m05s: 349 tests, 0 failures/errors/skips; outage 300.033 s, drain 101.165 s, 15.000 DONE, 0 DEAD và 0 duplicate.
