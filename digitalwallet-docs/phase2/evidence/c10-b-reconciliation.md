@@ -13,7 +13,7 @@ gradlew.bat test --tests sa.uet.digitalwallet_system.reconciliation.* --tests sa
 
 Result: `BUILD SUCCESSFUL` in 1m22s; 36 tests, 36 passed, 0 failures, 0 errors, 0 skipped. Breakdown: reconciliation integration 10, reconciliation unit/contract 2, migration 11, architecture 13.
 
-The final candidate backend regression was run with `gradlew.bat build --no-daemon --stacktrace`: `BUILD SUCCESSFUL` in 9m38s; **353 tests, 353 passed, 0 failures, 0 errors, 0 skipped**. A preceding clean build also passed. Production JAR packaging and its security audit are included by the Gradle build.
+After the two P2 review fixes, the final candidate backend regression was run with `gradlew.bat clean build --no-daemon --stacktrace`: `BUILD SUCCESSFUL` in 11m40s; **356 tests, 356 passed, 0 failures, 0 errors, 0 skipped**. Production JAR packaging and its security audit are included by the Gradle build. Review-specific evidence is in [c10-b-review-fixes.md](c10-b-review-fixes.md).
 
 ## QA09 results
 

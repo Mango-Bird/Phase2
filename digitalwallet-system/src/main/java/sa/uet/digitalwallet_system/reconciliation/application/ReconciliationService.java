@@ -67,6 +67,7 @@ class ReconciliationService implements RunReconciliationApi {
             var page = wallets.scanBalances(afterWallet, input.batchSize());
             if (page.isEmpty()) break;
             var ids = page.stream().map(WalletBalanceRow::walletId).toList();
+            var baselineMembers = store.findBaselineMembers(input.baselineId(), ids);
             var openings = store.findOpenings(input.baselineId(), ids);
             var deltas = new HashMap<Long, BigInteger>();
             payments.sumDeltas(ids, baseline.cutoffTransactionId()).forEach(row -> deltas.put(row.walletId(), row.delta()));
@@ -75,7 +76,7 @@ class ReconciliationService implements RunReconciliationApi {
                 var opening = openings.get(wallet.walletId());
                 BigInteger openingBalance;
                 if (opening == null) {
-                    if (wallet.createdAt().isAfter(baseline.capturedAt())) openingBalance = BigInteger.ZERO;
+                    if (!baselineMembers.contains(wallet.walletId())) openingBalance = BigInteger.ZERO;
                     else {
                         insufficient++;
                         if (!add(findings, input.maxFindings(), finding(runId, wallet, FindingType.INSUFFICIENT_DATA,

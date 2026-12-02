@@ -34,6 +34,17 @@ CREATE TABLE reconciliation_openings (
     INDEX idx_recon_opening_wallet (wallet_id, baseline_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Membership is intentionally independent from openings. It distinguishes a
+-- damaged/missing legacy opening from a wallet committed after the snapshot,
+-- without relying on DATETIME conversion or AUTO_INCREMENT commit ordering.
+CREATE TABLE reconciliation_baseline_wallets (
+    baseline_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    wallet_id BIGINT NOT NULL,
+    PRIMARY KEY (baseline_id, wallet_id),
+    CONSTRAINT fk_recon_member_baseline FOREIGN KEY (baseline_id) REFERENCES reconciliation_baselines(baseline_id),
+    INDEX idx_recon_member_wallet (wallet_id, baseline_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE reconciliation_runs (
     run_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
     baseline_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

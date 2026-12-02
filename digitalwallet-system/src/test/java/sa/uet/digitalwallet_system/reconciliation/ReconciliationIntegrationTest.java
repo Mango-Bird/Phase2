@@ -25,6 +25,9 @@ import org.testcontainers.mysql.MySQLContainer;
 import sa.uet.digitalwallet_system.payment.api.PaymentReconciliationReadApi;
 import sa.uet.digitalwallet_system.payment.api.PaymentCommandApi;
 import sa.uet.digitalwallet_system.payment.api.TopupInput;
+import sa.uet.digitalwallet_system.identity.api.RegisterUserInput;
+import sa.uet.digitalwallet_system.onboarding.api.RegisterAccountApi;
+import sa.uet.digitalwallet_system.wallet.api.WalletReconciliationReadApi;
 import sa.uet.digitalwallet_system.reconciliation.api.*;
 
 @Testcontainers
@@ -46,11 +49,14 @@ class ReconciliationIntegrationTest {
     @Autowired MeterRegistry meters;
     @Autowired TransactionTemplate transaction;
     @Autowired PaymentCommandApi payments;
+    @Autowired RegisterAccountApi registration;
     @MockitoSpyBean PaymentReconciliationReadApi paymentReads;
+    @MockitoSpyBean WalletReconciliationReadApi walletReads;
 
     @BeforeEach void seed() {
         jdbc.update("DELETE FROM reconciliation_findings"); jdbc.update("DELETE FROM reconciliation_runs");
-        jdbc.update("DELETE FROM reconciliation_openings"); jdbc.update("DELETE FROM reconciliation_baselines");
+        jdbc.update("DELETE FROM reconciliation_openings"); jdbc.update("DELETE FROM reconciliation_baseline_wallets");
+        jdbc.update("DELETE FROM reconciliation_baselines");
         jdbc.update("DELETE FROM outbox_events"); jdbc.update("DELETE FROM idempotency_requests");
         jdbc.update("DELETE FROM transactions"); jdbc.update("DELETE FROM linked_bank_accounts");
         jdbc.update("DELETE FROM wallets"); jdbc.update("DELETE FROM users");
@@ -178,6 +184,52 @@ class ReconciliationIntegrationTest {
             assertThat(reconciliations.run(ReconciliationInput.defaults(baseline)).findings()).isEmpty();
         } finally {
             paymentCommitted.countDown(); executor.shutdownNow();
+        }
+    }
+
+    @Test void onboardingCommittedAfterBaselineSnapshotIsAZeroOpeningMemberWithoutTimestampOrIdOrdering() throws Exception {
+        CountDownLatch snapshotEstablished = new CountDownLatch(1);
+        CountDownLatch onboardingCommitted = new CountDownLatch(1);
+        AtomicBoolean pauseOnce = new AtomicBoolean(true);
+        WalletReconciliationReadApi target = AopTestUtils.getUltimateTargetObject(walletReads);
+        doAnswer(invocation -> {
+            if (pauseOnce.compareAndSet(true, false)) {
+                snapshotEstablished.countDown();
+                assertThat(onboardingCommitted.await(10, TimeUnit.SECONDS)).isTrue();
+            }
+            return invocation.callRealMethod();
+        }).when(target).scanBalances(anyLong(), org.mockito.ArgumentMatchers.anyInt());
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        UUID baseline = UUID.randomUUID();
+        try {
+            Future<BaselineReport> capturing = executor.submit(() -> baselines.capture(
+                    new CaptureBaselineInput(baseline, true, 500)));
+            assertThat(snapshotEstablished.await(10, TimeUnit.SECONDS)).isTrue();
+            var account = registration.register(new RegisterUserInput("boundary", "C10-boundary-password-123!",
+                    "Boundary", "boundary@c10.test"));
+            long wallet = account.wallet().id();
+            long bank = 8_000 + wallet;
+            jdbc.update("""
+                    INSERT INTO linked_bank_accounts(id,wallet_id,bank_code,bank_name,account_number_masked,holder_name,status,linked_at)
+                    VALUES (?,?,'C10','C10 Bank','******0010','Boundary','ACTIVE',UTC_TIMESTAMP(6))
+                    """, bank, wallet);
+            onboardingCommitted.countDown();
+            assertThat(capturing.get(15, TimeUnit.SECONDS).walletCount()).isEqualTo(3);
+
+            payments.topup(account.user().id(), UUID.randomUUID().toString(), new TopupInput(bank, 25, "boundary"));
+            var report = reconciliations.run(ReconciliationInput.defaults(baseline));
+
+            assertThat(report.status()).isEqualTo(ReconciliationStatus.COMPLETED);
+            assertThat(report.findings()).isEmpty();
+            assertThat(report.matchedCount()).isEqualTo(4);
+            assertThat(balance(wallet)).isEqualTo(25);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reconciliation_baseline_wallets WHERE baseline_id=? AND wallet_id=?",
+                    Long.class, baseline.toString(), wallet)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reconciliation_openings WHERE baseline_id=? AND wallet_id=?",
+                    Long.class, baseline.toString(), wallet)).isZero();
+        } finally {
+            onboardingCommitted.countDown(); executor.shutdownNow();
         }
     }
 

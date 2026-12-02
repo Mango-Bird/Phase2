@@ -1,0 +1,61 @@
+{
+  "ticket": "C10-B",
+  "reviewBase": "86da5763e19069352ccd3feb1884c944aa8b80e9",
+  "executedAt": "2026-12-02T17:29:23+07:00",
+  "environment": {
+    "springBoot": "4.0.8",
+    "jackson2": "2.21.5",
+    "jackson3": "3.1.5",
+    "mysql": "8.4.13",
+    "jvmZones": ["UTC", "Asia/Ho_Chi_Minh"],
+    "mysqlSessionTimeZone": "+00:00",
+    "hibernateJdbcTimeZone": "UTC"
+  },
+  "finding1": {
+    "before": {
+      "command": "gradlew.bat bootRun --args=\"--spring.main.web-application-type=none --app.reconciliation.command=baseline --app.reconciliation.baseline-id=11111111-1111-1111-1111-111111111111 --app.reconciliation.writers-drained=true --app.reconciliation.batch-size=500\"",
+      "exitCode": 1,
+      "error": "No qualifying bean of type com.fasterxml.jackson.databind.ObjectMapper"
+    },
+    "after": {
+      "mapper": "tools.jackson.databind.ObjectMapper",
+      "baselineExitCode": 0,
+      "runExitCode": 0,
+      "failedRunExitCode": "non-zero",
+      "webServerStarted": false,
+      "timestampEncoding": "ISO-8601 UTC string",
+      "moneyEncoding": "exact JSON integer"
+    }
+  },
+  "finding2": {
+    "oldPathReproducedAtUtcPlus7": true,
+    "oldJdbcCreatedAtWasBeforeBaselineCapturedAt": true,
+    "mechanism": "explicit reconciliation_baseline_wallets membership in the baseline snapshot",
+    "usesDatetimeComparison": false,
+    "usesAutoIncrementWatermark": false,
+    "utc": {"matchedWallets": 3, "findings": 0, "postBaselineBalances": [0, 25]},
+    "utcPlus7": {"matchedWallets": 3, "findings": 0, "postBaselineBalances": [0, 25]},
+    "concurrentOnboardingBoundary": "PASS",
+    "concurrentPaymentSnapshot": "PASS",
+    "missingLegacyOpening": "INSUFFICIENT_DATA"
+  },
+  "targetedRegression": {
+    "command": "gradlew.bat test --tests sa.uet.digitalwallet_system.reconciliation.* --tests sa.uet.digitalwallet_system.migration.DatabaseMigrationIntegrationTest --tests sa.uet.digitalwallet_system.architecture.ModuleArchitectureTest --tests sa.uet.digitalwallet_system.architecture.ArchitectureRuleProofTest --tests sa.uet.digitalwallet_system.platform.observability.ManagementObservabilityIntegrationTest --tests sa.uet.digitalwallet_system.DigitalwalletSystemApplicationTests",
+    "duration": "PT4M57S",
+    "tests": 46,
+    "passed": 46,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "fullRegression": {
+    "command": "gradlew.bat clean build --no-daemon --stacktrace",
+    "duration": "PT11M40S",
+    "tests": 356,
+    "passed": 356,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "result": "BUILD SUCCESSFUL"
+  }
+}

@@ -23,13 +23,12 @@ class WalletReconciliationReadService implements WalletReconciliationReadApi {
             throw new IllegalArgumentException("afterWalletId must be non-negative and limit must be 1..1000");
         }
         return jdbc.query("""
-                SELECT id, balance, created_at
+                SELECT id, balance
                   FROM wallets
                  WHERE id > ?
                  ORDER BY id
                  LIMIT ?
                 """, (rs, row) -> new WalletBalanceRow(
-                rs.getLong("id"), rs.getBigDecimal("balance").toBigIntegerExact(),
-                rs.getTimestamp("created_at").toInstant()), afterWalletId, limit);
+                rs.getLong("id"), rs.getBigDecimal("balance").toBigIntegerExact()), afterWalletId, limit);
     }
 }

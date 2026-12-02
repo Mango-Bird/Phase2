@@ -1,6 +1,6 @@
 package sa.uet.digitalwallet_system.reconciliation.adapter.in.command;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -44,5 +44,8 @@ class ReconciliationCommand implements ApplicationRunner {
         };
         System.out.println(json.writeValueAsString(result));
         context.close();
+        if (result instanceof ReconciliationReport report && report.status() == ReconciliationStatus.FAILED) {
+            throw new IllegalStateException("Reconciliation command failed; inspect the persisted report and structured logs");
+        }
     }
 }

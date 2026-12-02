@@ -12,6 +12,7 @@ public interface ReconciliationStore {
     void appendOpenings(UUID baselineId, long cutoff, Instant capturedAt, Map<Long, BigInteger> balances);
     void completeBaseline(UUID baselineId, long walletCount, Instant capturedAt);
     BaselineRow requireCompleteBaseline(UUID baselineId);
+    java.util.Set<Long> findBaselineMembers(UUID baselineId, List<Long> walletIds);
     Map<Long, OpeningRow> findOpenings(UUID baselineId, List<Long> walletIds);
     void saveReport(ReconciliationReport report);
 

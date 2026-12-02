@@ -23,12 +23,24 @@ public class JdbcReconciliationStore implements ReconciliationStore {
     }
 
     @Override public void appendOpenings(UUID id, long cutoff, Instant at, Map<Long, BigInteger> balances) {
+        jdbc.batchUpdate("INSERT INTO reconciliation_baseline_wallets(baseline_id,wallet_id) VALUES (?,?)",
+                balances.keySet(), balances.size(), (ps, walletId) -> {
+                    ps.setString(1, id.toString()); ps.setLong(2, walletId);
+                });
         jdbc.batchUpdate("INSERT INTO reconciliation_openings(baseline_id,wallet_id,opening_balance,opening_last_transaction_id,captured_at) VALUES (?,?,?,?,?)",
                 balances.entrySet(), balances.size(), (ps, entry) -> {
                     ps.setString(1, id.toString()); ps.setLong(2, entry.getKey());
                     ps.setLong(3, entry.getValue().longValueExact()); ps.setLong(4, cutoff);
                     ps.setTimestamp(5, Timestamp.from(at));
                 });
+    }
+
+    @Override public Set<Long> findBaselineMembers(UUID id, List<Long> walletIds) {
+        if (walletIds.isEmpty()) return Set.of();
+        String marks = String.join(",", Collections.nCopies(walletIds.size(), "?"));
+        var args = new ArrayList<Object>(); args.add(id.toString()); args.addAll(walletIds);
+        return new HashSet<>(jdbc.query("SELECT wallet_id FROM reconciliation_baseline_wallets WHERE baseline_id=? AND wallet_id IN ("+marks+")",
+                (rs, row) -> rs.getLong(1), args.toArray()));
     }
 
     @Override public void completeBaseline(UUID id, long count, Instant at) {

@@ -117,6 +117,7 @@ class DatabaseMigrationIntegrationTest {
         try (Connection connection = connection(url)) {
             assertThat(businessSnapshot(connection)).isEqualTo(before);
             assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_baselines")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_baseline_wallets")).isZero();
             assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_openings")).isZero();
             assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_runs")).isZero();
             assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_findings")).isZero();

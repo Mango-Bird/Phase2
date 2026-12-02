@@ -75,6 +75,8 @@ tasks.named('test') {
 	environment 'MANAGEMENT_SERVER_PORT', '0'
 	// Launch an independent JVM in C04 integration tests, using the same production classes.
 	systemProperty 'c04.production.classpath', sourceSets.main.runtimeClasspath.asPath
+	// Add only the tiny C10 launcher output; its dependencies reuse the production classpath above.
+	systemProperty 'c10.test.classes', sourceSets.test.output.classesDirs.asPath
 }
 
 tasks.register('baselinePhase1', JavaExec) {
