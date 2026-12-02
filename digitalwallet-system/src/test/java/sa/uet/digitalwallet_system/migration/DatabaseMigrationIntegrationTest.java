@@ -91,7 +91,7 @@ class DatabaseMigrationIntegrationTest {
         List<String> before;
         try (Connection connection = connection(url)) { before = businessSnapshot(connection); }
 
-        Flyway latest = flywayLatest(url);
+        Flyway latest = flywayTarget(url, "3");
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
         try (Connection connection = connection(url)) {
             assertThat(businessSnapshot(connection)).isEqualTo(before);
@@ -106,7 +106,7 @@ class DatabaseMigrationIntegrationTest {
     @Test
     void freshLatestSchemaAppliesV1ThroughV3AndEnforcesOutboxContract() throws Exception {
         String url = newSchema("c06_fresh");
-        Flyway latest = flywayLatest(url);
+        Flyway latest = flywayTarget(url, "3");
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(3);
 
         try (Connection connection = connection(url)) {
@@ -161,6 +161,39 @@ class DatabaseMigrationIntegrationTest {
                 }
             }).hasMessageContaining("chk_outbox_claim");
         }
+    }
+
+    @Test
+    void upgradesPopulatedV3ToV4WithoutChangingBusinessOrOutboxDataAndDoesNotRepeat() throws Exception {
+        String url = newSchema("c07_upgrade");
+        assertThat(flywayTarget(url, "3").migrate().migrationsExecuted).isEqualTo(3);
+        try (Connection connection = connection(url); var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO users(id,username,password_hash,full_name,email,role,created_at)
+                    VALUES (701,'c07-user','hash','C07 User','c07@example.com','ROLE_USER',UTC_TIMESTAMP())
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO outbox_events(event_id,aggregate_type,aggregate_id,event_type,schema_version,payload,
+                        status,attempts,next_attempt_at,created_at)
+                    VALUES ('00000000-0000-0000-0000-000000000701','PAYMENT',701,'payment.completed.v1',1,
+                        JSON_OBJECT(),'PENDING',0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                    """);
+        }
+        Flyway latest = flywayLatest(url);
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
+        try (Connection connection = connection(url)) {
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM users WHERE id=701")).isEqualTo(1);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM outbox_events WHERE aggregate_id=701")).isEqualTo(1);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM notifications")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM outbox_replay_audit")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='4'")).isEqualTo(1);
+            assertThat(scalar(connection, """
+                    SELECT COUNT(*) FROM information_schema.STATISTICS
+                    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='notifications'
+                      AND INDEX_NAME IN ('uq_notifications_delivery','idx_notifications_inbox')
+                    """)).isEqualTo(6);
+        }
+        assertThat(latest.migrate().migrationsExecuted).isZero();
     }
 
     @Test

@@ -9,13 +9,14 @@ import java.util.*;
 final class ModuleArchitectureVerifier {
     private static final String PRODUCTION_ROOT = "sa.uet.digitalwallet_system";
     private static final Set<String> PRODUCTION_MODULES = Set.of(
-            "identity", "onboarding", "wallet", "banking", "payment", "platform");
+            "identity", "onboarding", "wallet", "banking", "payment", "notification", "platform");
     private static final Map<String, Set<String>> PRODUCTION_GRAPH = Map.of(
             "identity", Set.of("platform"),
             "onboarding", Set.of("identity", "wallet", "platform"),
             "wallet", Set.of("platform"),
             "banking", Set.of("wallet", "platform"),
             "payment", Set.of("wallet", "banking", "platform"),
+            "notification", Set.of("platform"),
             "platform", Set.of());
 
     private static final Policy PRODUCTION_POLICY = new Policy(
