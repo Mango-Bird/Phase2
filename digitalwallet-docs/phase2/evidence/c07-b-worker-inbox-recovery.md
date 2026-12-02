@@ -49,3 +49,13 @@ Fix tách reserve và activate. Reserve giữ token/lease nhưng không tăng at
 Durable activation có chi phí throughput đo được. Bản đầu gồm UPDATE + SELECT chỉ hoàn tất 8.800/15.000 event trong 120 giây với 4 workers. CAS tối ưu bỏ SELECT đạt 13.600/15.000 với 4 workers. Năm workers hoàn tất toàn bộ nhưng drain đo 120,075 ms nên vẫn FAIL strict gate. Sáu workers PASS: outage 300,033 ms, backlog 15.000, drain 94,743 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate. Workload, lease, batch và SLA không thay đổi.
 
 Full backend suite trên diff P2 cuối: `./gradlew test --no-daemon` → **PASS** trong 15m47s: 351 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,053 ms, 30.000 operations, 15.000 payment thành công/0 lỗi, backlog 15.000, 6 recovery workers, drain 101,627 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate.
+
+## CI Linux — transient claim deadlock
+
+PR run `46948564051` trên head `7173d5c` chạy đủ 351 tests nhưng QA05 FAIL tại `Future.get`: một trong sáu drainer gặp MySQL error 1213, `Deadlock found when trying to get lock`, trong transaction `JdbcOutboxWorkerStore.claim()`. Transaction rollback trước activation nên không có attempt hoặc reservation dở dang được commit. Production scheduler đã bắt `DataAccessException` tại safe-poll boundary và tiếp tục vòng sau; QA05 gọi trực tiếp raw `pollOnce()`, vì vậy timing Linux làm exception transient thoát khỏi future trong khi local Windows không gặp deadlock ở lần chạy trước.
+
+Fix cho recovery harness đi qua cùng safe-poll boundary với production và thêm `OutboxWorkerSafePollingTest`: poll đầu nhận `CannotAcquireLockException`, poll kế tiếp vẫn chạy thành công; observer ghi đúng một DB failure và một poll success. Không đổi claim SQL, lease, batch, attempts, workload hay SLA.
+
+Targeted MySQL 8.4 sau fix ngày 03/12/2026: QA05 **PASS** trong 7m37s, outage 300,021 ms, backlog 15.000, sáu recovery workers, drain 97,331 ms, 15.000 DONE, 0 DEAD, 22.500 notification, 0 duplicate. Nhóm worker/inbox + QA06 + safe-poll **PASS** 10/10 tests: `OutboxWorkerInboxIntegrationTest` 8, `TwoApplicationWorkerIntegrationTest` 1, `OutboxWorkerSafePollingTest` 1; 0 failures/errors/skips.
+
+Full backend regression sau fix: `./gradlew test --no-daemon --rerun-tasks` → **PASS** trong 14m06s: 352 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,018 ms, backlog 15.000, drain 97,512 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate.

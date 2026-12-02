@@ -102,6 +102,10 @@ public final class OutboxWorker implements SmartLifecycle {
 
     private void pollSafely() {
         if (!running.get()) return;
+        pollOnceSafely();
+    }
+
+    void pollOnceSafely() {
         try {
             pollOnce();
         } catch (DataAccessException failure) {

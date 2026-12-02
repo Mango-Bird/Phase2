@@ -100,7 +100,7 @@ class C07OutageRecoveryAcceptanceTest {
         AtomicBoolean draining = new AtomicBoolean(true);
         try (ExecutorService drainers = Executors.newFixedThreadPool(RECOVERY_WORKERS)) {
             Callable<Void> drain = () -> {
-                while (draining.get()) worker.pollOnce();
+                while (draining.get()) worker.pollOnceSafely();
                 return null;
             };
             List<Future<Void>> results = new java.util.ArrayList<>();
