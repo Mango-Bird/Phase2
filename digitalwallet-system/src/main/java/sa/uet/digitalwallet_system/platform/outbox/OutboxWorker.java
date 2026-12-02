@@ -96,7 +96,7 @@ public final class OutboxWorker implements SmartLifecycle {
         ClaimBatch batch = store.claim(batchSize, lease, maxAttempts, owner);
         repeat(batch.reclaimed(), OutboxWorkerObserver.EventResult.RECLAIMED);
         repeat(batch.expiredToDead(), OutboxWorkerObserver.EventResult.DEAD);
-        for (OutboxClaim claim : batch.claims()) processOne(claim);
+        for (OutboxReservation reservation : batch.reservations()) processOne(reservation);
         observer.pollSucceeded();
     }
 
@@ -113,7 +113,10 @@ public final class OutboxWorker implements SmartLifecycle {
         }
     }
 
-    private void processOne(OutboxClaim claim) {
+    private void processOne(OutboxReservation reservation) {
+        Optional<OutboxClaim> activated = store.activate(reservation, lease, maxAttempts);
+        if (activated.isEmpty()) return;
+        OutboxClaim claim = activated.get();
         try {
             if (store.process(claim, handlers, correlationIds)) {
                 observer.eventTransition(OutboxWorkerObserver.EventResult.DONE);

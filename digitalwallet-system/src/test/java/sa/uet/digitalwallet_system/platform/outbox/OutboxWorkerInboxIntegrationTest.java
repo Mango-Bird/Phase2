@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -115,24 +116,25 @@ class OutboxWorkerInboxIntegrationTest {
             Future<ClaimBatch> first = executor.submit(task);
             Future<ClaimBatch> second = executor.submit(task);
             start.countDown();
-            List<UUID> firstIds = first.get(5, TimeUnit.SECONDS).claims().stream().map(OutboxClaim::eventId).toList();
-            List<UUID> secondIds = second.get(5, TimeUnit.SECONDS).claims().stream().map(OutboxClaim::eventId).toList();
+            List<UUID> firstIds = first.get(5, TimeUnit.SECONDS).reservations().stream().map(OutboxReservation::eventId).toList();
+            List<UUID> secondIds = second.get(5, TimeUnit.SECONDS).reservations().stream().map(OutboxReservation::eventId).toList();
             assertThat(Collections.disjoint(firstIds, secondIds)).isTrue();
             Set<UUID> ids = new HashSet<>(firstIds);
             ids.addAll(secondIds);
-            ids.addAll(store.claim(20, Duration.ofSeconds(30), 5, "worker-third").claims().stream().map(OutboxClaim::eventId).toList());
+            ids.addAll(store.claim(20, Duration.ofSeconds(30), 5, "worker-third").reservations().stream().map(OutboxReservation::eventId).toList());
             assertThat(ids).hasSize(20);
         }
 
         jdbc.update("DELETE FROM outbox_events");
         PaymentCompletedV1 event = event(PaymentEventType.TOPUP, 50);
         insertPending(event);
-        OutboxClaim stale = store.claim(1, Duration.ofSeconds(30), 5, "worker-old").claims().getFirst();
+        OutboxReservation stale = store.claim(1, Duration.ofSeconds(30), 5, "worker-old").reservations().getFirst();
         jdbc.update("UPDATE outbox_events SET lease_until=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE event_id=?", event.eventId().toString());
-        OutboxClaim current = store.claim(1, Duration.ofSeconds(30), 5, "worker-new").claims().getFirst();
+        OutboxReservation current = store.claim(1, Duration.ofSeconds(30), 5, "worker-new").reservations().getFirst();
         assertThat(current.token()).isNotEqualTo(stale.token());
-        assertThat(store.process(stale, Map.of(handler.eventType(), handler), correlations)).isFalse();
-        assertThat(store.process(current, Map.of(handler.eventType(), handler), correlations)).isTrue();
+        assertThat(store.activate(stale, Duration.ofSeconds(30), 5)).isEmpty();
+        OutboxClaim activated = store.activate(current, Duration.ofSeconds(30), 5).orElseThrow();
+        assertThat(store.process(activated, Map.of(handler.eventType(), handler), correlations)).isTrue();
         assertThat(count("notifications")).isEqualTo(1);
     }
 
@@ -140,7 +142,8 @@ class OutboxWorkerInboxIntegrationTest {
     void insertThenFaultRollsBackInboxAndDoneBeforeRetry() {
         PaymentCompletedV1 event = event(PaymentEventType.TOPUP, 60);
         insertPending(event);
-        OutboxClaim claim = store.claim(1, Duration.ofSeconds(30), 5, "fault-worker").claims().getFirst();
+        OutboxReservation reservation = store.claim(1, Duration.ofSeconds(30), 5, "fault-worker").reservations().getFirst();
+        OutboxClaim claim = store.activate(reservation, Duration.ofSeconds(30), 5).orElseThrow();
         EventHandlerPort faulty = new EventHandlerPort() {
             @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
             @Override public void handle(EventEnvelope envelope) { handler.handle(envelope); throw new IllegalStateException("fault after insert"); }
@@ -263,6 +266,116 @@ class OutboxWorkerInboxIntegrationTest {
         assertThat(String.valueOf(plan.get("key")))
                 .isIn("idx_outbox_dispatch", "idx_outbox_lease", "idx_outbox_dispatch,idx_outbox_lease");
         assertThat(((Number) plan.get("rows")).longValue()).isLessThan(5_000);
+    }
+
+    @Test @Order(7)
+    void queuedTailEventDoesNotSpendAttemptWhenEarlierHandlerOutlivesLease() throws Exception {
+        PaymentCompletedV1 blocker = event(PaymentEventType.TOPUP, 1_001);
+        PaymentCompletedV1 tail = event(PaymentEventType.TOPUP, 1_002);
+        insertPending(blocker);
+        insertPending(tail);
+        jdbc.update("UPDATE outbox_events SET created_at=UTC_TIMESTAMP(6)-INTERVAL 2 SECOND WHERE event_id=?",
+                blocker.eventId().toString());
+        jdbc.update("UPDATE outbox_events SET created_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE event_id=?",
+                tail.eventId().toString());
+        ClaimBatch batch = store.claim(2, Duration.ofMillis(100), 5, "slow-batch-worker");
+        assertThat(batch.reservations()).hasSize(2);
+        assertThat(batch.reservations()).extracting(OutboxReservation::eventId)
+                .containsExactly(blocker.eventId(), tail.eventId());
+
+        AtomicInteger tailCalls = new AtomicInteger();
+        EventHandlerPort slowFirst = new EventHandlerPort() {
+            @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
+            @Override public void handle(EventEnvelope envelope) {
+                if (envelope.eventId().equals(blocker.eventId())) {
+                    try { Thread.sleep(150); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+                } else {
+                    tailCalls.incrementAndGet();
+                }
+            }
+        };
+        OutboxClaim blockerAttempt = store.activate(batch.reservations().getFirst(), Duration.ofMillis(100), 5).orElseThrow();
+        assertThat(store.process(blockerAttempt, Map.of(slowFirst.eventType(), slowFirst), correlations)).isTrue();
+        assertThat(store.activate(batch.reservations().getLast(), Duration.ofMillis(100), 5)).isEmpty();
+
+        assertThat(tailCalls).hasValue(0);
+        assertThat(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE event_id=?", Integer.class,
+                tail.eventId().toString())).isZero();
+
+        for (int expiredReservation = 0; expiredReservation < 6; expiredReservation++) {
+            OutboxReservation queued = store.claim(1, Duration.ofMillis(100), 5,
+                    "never-started-" + expiredReservation).reservations().getFirst();
+            jdbc.update("UPDATE outbox_events SET lease_until=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE event_id=?",
+                    tail.eventId().toString());
+            assertThat(store.activate(queued, Duration.ofMillis(100), 5)).isEmpty();
+            assertThat(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE event_id=?", Integer.class,
+                    tail.eventId().toString())).isZero();
+            assertThat(jdbc.queryForObject("SELECT status FROM outbox_events WHERE event_id=?", String.class,
+                    tail.eventId().toString())).isEqualTo("CLAIMED");
+        }
+
+        EventHandlerPort failingTail = new EventHandlerPort() {
+            @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
+            @Override public void handle(EventEnvelope envelope) {
+                tailCalls.incrementAndGet();
+                throw new IllegalStateException("real handler failure");
+            }
+        };
+        for (int expectedAttempt = 1; expectedAttempt <= 4; expectedAttempt++) {
+            OutboxReservation queued = store.claim(1, Duration.ofSeconds(30), 5,
+                    "real-failure-" + expectedAttempt).reservations().getFirst();
+            OutboxClaim attempt = store.activate(queued, Duration.ofSeconds(30), 5).orElseThrow();
+            assertThat(attempt.attempt()).isEqualTo(expectedAttempt);
+            assertThatThrownBy(() -> store.process(attempt, Map.of(failingTail.eventType(), failingTail), correlations))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(store.fail(attempt, 5, Duration.ZERO, "handler_failed:IllegalStateException"))
+                    .isEqualTo(FailureTransition.RETRY_SCHEDULED);
+        }
+        OutboxReservation finalReservation = store.claim(1, Duration.ofSeconds(30), 5,
+                "final-success").reservations().getFirst();
+        OutboxClaim finalAttempt = store.activate(finalReservation, Duration.ofSeconds(30), 5).orElseThrow();
+        EventHandlerPort successfulTail = new EventHandlerPort() {
+            @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
+            @Override public void handle(EventEnvelope envelope) { tailCalls.incrementAndGet(); handler.handle(envelope); }
+        };
+        assertThat(finalAttempt.attempt()).isEqualTo(5);
+        assertThat(store.process(finalAttempt, Map.of(successfulTail.eventType(), successfulTail), correlations)).isTrue();
+        assertThat(tailCalls).hasValue(5);
+        assertThat(jdbc.queryForObject("SELECT status FROM outbox_events WHERE event_id=?", String.class,
+                tail.eventId().toString())).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE event_id=?", Integer.class,
+                tail.eventId().toString())).isEqualTo(5);
+        assertThat(count("notifications")).isEqualTo(1);
+    }
+
+    @Test @Order(8)
+    void crashAfterHandlerStartsConsumesAttemptAndStaleTokenCannotComplete() {
+        PaymentCompletedV1 event = event(PaymentEventType.TOPUP, 1_003);
+        insertPending(event);
+        OutboxReservation firstReservation = store.claim(1, Duration.ofSeconds(30), 5,
+                "crash-after-start").reservations().getFirst();
+        OutboxClaim firstAttempt = store.activate(firstReservation, Duration.ofSeconds(30), 5).orElseThrow();
+        AtomicInteger calls = new AtomicInteger();
+        EventHandlerPort crashing = new EventHandlerPort() {
+            @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
+            @Override public void handle(EventEnvelope envelope) { calls.incrementAndGet(); throw new IllegalStateException("worker crashed"); }
+        };
+        assertThatThrownBy(() -> store.process(firstAttempt, Map.of(crashing.eventType(), crashing), correlations))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(calls).hasValue(1);
+        jdbc.update("UPDATE outbox_events SET lease_until=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE event_id=?",
+                event.eventId().toString());
+        OutboxReservation recovered = store.claim(1, Duration.ofSeconds(30), 5,
+                "recovery-worker").reservations().getFirst();
+        assertThat(recovered.token()).isNotEqualTo(firstAttempt.token());
+        assertThat(store.process(firstAttempt, Map.of(handler.eventType(), handler), correlations)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE event_id=?", Integer.class,
+                event.eventId().toString())).isEqualTo(1);
+        OutboxClaim secondAttempt = store.activate(recovered, Duration.ofSeconds(30), 5).orElseThrow();
+        assertThat(secondAttempt.attempt()).isEqualTo(2);
+        assertThat(store.process(secondAttempt, Map.of(handler.eventType(), handler), correlations)).isTrue();
+        assertThat(count("notifications")).isEqualTo(1);
     }
 
     private PaymentCompletedV1 event(PaymentEventType type, long sequence) {

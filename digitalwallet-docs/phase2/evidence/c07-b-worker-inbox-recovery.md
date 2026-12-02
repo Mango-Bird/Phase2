@@ -26,7 +26,7 @@ Capacity limitation được giữ minh bạch: lần chạy đầu với 2 reco
 ## QA06 và regression
 
 - `TwoApplicationWorkerIntegrationTest`: hai Spring application context thật dùng chung MySQL, claim không trùng, đóng instance A giữa backlog, instance B drain đủ 120 event; 120 notification, 0 duplicate; tổng counter DONE = 120; health UP. PASS.
-- `OutboxWorkerInboxIntegrationTest`: 6 case PASS gồm payment/inbox, claim race/CAS, crash/lease/fencing, transaction rollback, retry/DEAD/replay concurrent, HTTP ownership/cursor và dispatch EXPLAIN.
+- `OutboxWorkerInboxIntegrationTest`: 8 case PASS gồm payment/inbox, claim race/CAS, crash/lease/fencing, transaction rollback, retry/DEAD/replay concurrent, HTTP ownership/cursor, dispatch EXPLAIN và reservation/activation retry-budget regression.
 - `DatabaseMigrationIntegrationTest`: V3 có dữ liệu nâng V4 không đổi business/outbox, migration lặp không phát sinh thay đổi. PASS trong focused run.
 - `ModuleArchitectureTest`: notification chỉ phụ thuộc public platform API. PASS trong focused run.
 
@@ -39,3 +39,13 @@ Full backend suite được ghi dưới đây; GitHub required CI được cập
 CI push run `46857027544` trên Linux phát hiện test pacing đặt request cuối ở 299.990 s: runner nhanh đo outage `4m59.997918231s`, thiếu 2,082 ms và fail đúng assertion 5 phút. Windows chậm hơn vô tình vượt mốc nên không tái hiện. Fix giữ worker disabled đến deadline monotonic `start + 300s` sau khi load tasks hoàn tất; không tăng timeout, giảm tải hoặc nới SLA.
 
 Sau fix, worker loops không còn tự chạy `COUNT(*)` sau mỗi batch; coordinator kiểm tra trạng thái tập trung mỗi 100 ms, giống production scheduler hơn và loại tải đo nhân tạo. Targeted QA05 PASS với drain 81.924 s. Full suite cuối PASS trong 15m05s: 349 tests, 0 failures/errors/skips; outage 300.033 s, drain 101.165 s, 15.000 DONE, 0 DEAD và 0 duplicate.
+
+## P2 — unprocessed batch tail và retry budget
+
+Trên implementation reviewed `f520413`, regression MySQL 8.4 tái hiện: batch 2, lease 100 ms, handler đầu giữ 150 ms. Tail handler được gọi 0 lần nhưng `attempts=1`; test FAIL. Root cause là batch claim đồng thời tăng attempts và bắt đầu lease cho mọi row trước khi xử lý tuần tự.
+
+Fix tách reserve và activate. Reserve giữ token/lease nhưng không tăng attempts. Ngay trước handler, activation bằng token hiện hành commit `attempts+1` và gia hạn lease. Sáu lần tail reservation hết lease/reclaim trước activation giữ `attempts=0`, status không DEAD và handler 0 call. Sau đó handler thật được gọi 5 lần: bốn failure tiêu hao attempts 1–4, lần 5 success, row DONE và đúng một inbox. Test crash sau handler start chứng minh attempt 1 được giữ; token mới reclaim, stale token không complete; activation kế tiếp là attempt 2 và thành công.
+
+Durable activation có chi phí throughput đo được. Bản đầu gồm UPDATE + SELECT chỉ hoàn tất 8.800/15.000 event trong 120 giây với 4 workers. CAS tối ưu bỏ SELECT đạt 13.600/15.000 với 4 workers. Năm workers hoàn tất toàn bộ nhưng drain đo 120,075 ms nên vẫn FAIL strict gate. Sáu workers PASS: outage 300,033 ms, backlog 15.000, drain 94,743 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate. Workload, lease, batch và SLA không thay đổi.
+
+Full backend suite trên diff P2 cuối: `./gradlew test --no-daemon` → **PASS** trong 15m47s: 351 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,053 ms, 30.000 operations, 15.000 payment thành công/0 lỗi, backlog 15.000, 6 recovery workers, drain 101,627 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate.

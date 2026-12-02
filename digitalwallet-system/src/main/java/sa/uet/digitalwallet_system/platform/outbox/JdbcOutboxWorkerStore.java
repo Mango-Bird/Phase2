@@ -26,12 +26,12 @@ public class JdbcOutboxWorkerStore {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT event_id, status, attempts
                 FROM outbox_events
-                WHERE (status = 'PENDING' AND next_attempt_at <= UTC_TIMESTAMP(6))
+                WHERE (status = 'PENDING' AND attempts < ? AND next_attempt_at <= UTC_TIMESTAMP(6))
                    OR (status = 'CLAIMED' AND lease_until <= UTC_TIMESTAMP(6))
                 ORDER BY created_at, event_id
                 LIMIT ? FOR UPDATE SKIP LOCKED
-                """, batchSize);
-        List<OutboxClaim> claims = new ArrayList<>();
+                """, maxAttempts, batchSize);
+        List<OutboxReservation> reservations = new ArrayList<>();
         int reclaimed = 0;
         int dead = 0;
         for (var row : rows) {
@@ -39,29 +39,44 @@ public class JdbcOutboxWorkerStore {
             String status = (String) row.get("status");
             int attempts = ((Number) row.get("attempts")).intValue();
             if (attempts >= maxAttempts) {
-                jdbc.update("""
+                int changed = jdbc.update("""
                         UPDATE outbox_events SET status='DEAD', lease_until=NULL, claim_token=NULL,
                             claim_owner=NULL, last_error='lease_expired_after_max_attempts', processed_at=UTC_TIMESTAMP(6)
-                        WHERE event_id=? AND status='CLAIMED'
-                        """, eventId.toString());
-                dead++;
+                        WHERE event_id=? AND status='CLAIMED' AND attempts=?
+                          AND lease_until<=UTC_TIMESTAMP(6)
+                        """, eventId.toString(), attempts);
+                dead += changed;
                 continue;
             }
             UUID token = UUID.randomUUID();
             int changed = jdbc.update("""
-                    UPDATE outbox_events SET status='CLAIMED', attempts=attempts+1,
+                    UPDATE outbox_events SET status='CLAIMED',
                         lease_until=DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ? MICROSECOND),
-                        claim_token=?, claim_owner=?, last_error=NULL
+                        claim_token=?, claim_owner=?
                     WHERE event_id=? AND attempts=? AND (
-                        (status='PENDING' AND next_attempt_at<=UTC_TIMESTAMP(6))
+                        (status='PENDING' AND attempts<? AND next_attempt_at<=UTC_TIMESTAMP(6))
                         OR (status='CLAIMED' AND lease_until<=UTC_TIMESTAMP(6)))
-                    """, lease.toNanos() / 1_000, token.toString(), owner, eventId.toString(), attempts);
+                    """, lease.toNanos() / 1_000, token.toString(), owner, eventId.toString(), attempts, maxAttempts);
             if (changed == 0) continue;
             if (changed != 1) throw new IllegalStateException("outbox claim update changed multiple rows");
             if ("CLAIMED".equals(status)) reclaimed++;
-            claims.add(new OutboxClaim(eventId, token, attempts + 1));
+            reservations.add(new OutboxReservation(eventId, token, attempts + 1));
         }
-        return new ClaimBatch(claims, reclaimed, dead);
+        return new ClaimBatch(reservations, reclaimed, dead);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<OutboxClaim> activate(OutboxReservation reservation, Duration lease, int maxAttempts) {
+        int changed = jdbc.update("""
+                UPDATE outbox_events SET attempts=attempts+1,
+                    lease_until=DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ? MICROSECOND), last_error=NULL
+                WHERE event_id=? AND status='CLAIMED' AND claim_token=?
+                  AND lease_until>UTC_TIMESTAMP(6) AND attempts=? AND attempts<?
+                """, lease.toNanos() / 1_000, reservation.eventId().toString(),
+                reservation.token().toString(), reservation.nextAttempt() - 1, maxAttempts);
+        if (changed == 0) return Optional.empty();
+        if (changed != 1) throw new IllegalStateException("outbox activation changed multiple rows");
+        return Optional.of(new OutboxClaim(reservation.eventId(), reservation.token(), reservation.nextAttempt()));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -70,9 +85,10 @@ public class JdbcOutboxWorkerStore {
         List<EventEnvelope> rows = jdbc.query("""
                 SELECT * FROM outbox_events
                 WHERE event_id=? AND status='CLAIMED' AND claim_token=?
-                  AND lease_until > UTC_TIMESTAMP(6)
+                  AND attempts=?
                 FOR UPDATE
-                """, (result, index) -> envelope(result), claim.eventId().toString(), claim.token().toString());
+                """, (result, index) -> envelope(result), claim.eventId().toString(),
+                claim.token().toString(), claim.attempt());
         if (rows.isEmpty()) return false;
         EventEnvelope envelope = rows.getFirst();
         EventHandlerPort handler = handlers.get(envelope.eventType());
@@ -83,8 +99,8 @@ public class JdbcOutboxWorkerStore {
             int changed = jdbc.update("""
                     UPDATE outbox_events SET status='DONE', lease_until=NULL, claim_token=NULL,
                         claim_owner=NULL, last_error=NULL, processed_at=UTC_TIMESTAMP(6)
-                    WHERE event_id=? AND status='CLAIMED' AND claim_token=?
-                    """, claim.eventId().toString(), claim.token().toString());
+                    WHERE event_id=? AND status='CLAIMED' AND claim_token=? AND attempts=?
+                    """, claim.eventId().toString(), claim.token().toString(), claim.attempt());
             if (changed != 1) throw new IllegalStateException("stale outbox claim cannot complete");
         }
         return true;
@@ -94,8 +110,9 @@ public class JdbcOutboxWorkerStore {
     public FailureTransition fail(OutboxClaim claim, int maxAttempts, Duration delay, String safeError) {
         List<Integer> attempts = jdbc.query("""
                 SELECT attempts FROM outbox_events
-                WHERE event_id=? AND status='CLAIMED' AND claim_token=? FOR UPDATE
-                """, (result, index) -> result.getInt(1), claim.eventId().toString(), claim.token().toString());
+                WHERE event_id=? AND status='CLAIMED' AND claim_token=? AND attempts=? FOR UPDATE
+                """, (result, index) -> result.getInt(1), claim.eventId().toString(),
+                claim.token().toString(), claim.attempt());
         if (attempts.isEmpty()) return FailureTransition.STALE;
         if (attempts.getFirst() >= maxAttempts) {
             jdbc.update("""

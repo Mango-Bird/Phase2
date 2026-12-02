@@ -41,6 +41,7 @@ class C07OutageRecoveryAcceptanceTest {
     private static final int ACCOUNTS = 200;
     private static final int REQUESTS_PER_SECOND = 100;
     private static final int OUTAGE_SECONDS = 300;
+    private static final int RECOVERY_WORKERS = 6;
 
     @Container static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("c07_outage").withUsername("test_user").withPassword("test_password");
@@ -95,23 +96,26 @@ class C07OutageRecoveryAcceptanceTest {
                 failures.get(), failureTypes, backlog);
 
         long drainStarted = System.nanoTime();
+        long drainCompletedAt;
         AtomicBoolean draining = new AtomicBoolean(true);
-        try (ExecutorService drainers = Executors.newFixedThreadPool(4)) {
+        try (ExecutorService drainers = Executors.newFixedThreadPool(RECOVERY_WORKERS)) {
             Callable<Void> drain = () -> {
                 while (draining.get()) worker.pollOnce();
                 return null;
             };
             List<Future<Void>> results = new java.util.ArrayList<>();
-            for (int index = 0; index < 4; index++) results.add(drainers.submit(drain));
+            for (int index = 0; index < RECOVERY_WORKERS; index++) results.add(drainers.submit(drain));
             long drainDeadline = drainStarted + Duration.ofMinutes(2).toNanos();
-            while (count("SELECT COUNT(*) FROM outbox_events WHERE status IN ('PENDING','CLAIMED')") > 0
+            long remaining;
+            while ((remaining = count("SELECT COUNT(*) FROM outbox_events WHERE status IN ('PENDING','CLAIMED')")) > 0
                     && System.nanoTime() < drainDeadline) {
-                TimeUnit.MILLISECONDS.sleep(100);
+                TimeUnit.MILLISECONDS.sleep(50);
             }
+            drainCompletedAt = System.nanoTime();
             draining.set(false);
             for (Future<Void> result : results) result.get(30, TimeUnit.SECONDS);
         }
-        Duration drainDuration = Duration.ofNanos(System.nanoTime() - drainStarted);
+        Duration drainDuration = Duration.ofNanos(drainCompletedAt - drainStarted);
 
         long events = count("SELECT COUNT(*) FROM outbox_events");
         long done = count("SELECT COUNT(*) FROM outbox_events WHERE status='DONE'");
@@ -124,9 +128,9 @@ class C07OutageRecoveryAcceptanceTest {
                 ) duplicate_notifications
                 """);
 
-        System.out.printf("C07_QA05 outage_ms=%d requests=%d reads_ok=%d payments_ok=%d failures=%d "
+        System.out.printf("C07_QA05 outage_ms=%d recovery_workers=%d requests=%d reads_ok=%d payments_ok=%d failures=%d "
                         + "failure_types=%s backlog=%d drain_ms=%d events=%d done=%d dead=%d notifications=%d duplicates=%d%n",
-                outage.toMillis(), REQUESTS_PER_SECOND * OUTAGE_SECONDS, readSuccess.get(), paymentSuccess.get(),
+                outage.toMillis(), RECOVERY_WORKERS, REQUESTS_PER_SECOND * OUTAGE_SECONDS, readSuccess.get(), paymentSuccess.get(),
                 failures.get(), failureTypes, backlog, drainDuration.toMillis(), events, done, dead, notifications, duplicates);
 
         assertThat(drainDuration).isLessThan(Duration.ofMinutes(2));
