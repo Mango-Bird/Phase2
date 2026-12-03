@@ -9,13 +9,14 @@ import java.util.*;
 final class ModuleArchitectureVerifier {
     private static final String PRODUCTION_ROOT = "sa.uet.digitalwallet_system";
     private static final Set<String> PRODUCTION_MODULES = Set.of(
-            "identity", "onboarding", "wallet", "banking", "payment", "platform");
+            "identity", "onboarding", "wallet", "banking", "payment", "reconciliation", "platform");
     private static final Map<String, Set<String>> PRODUCTION_GRAPH = Map.of(
             "identity", Set.of("platform"),
             "onboarding", Set.of("identity", "wallet", "platform"),
             "wallet", Set.of("platform"),
             "banking", Set.of("wallet", "platform"),
             "payment", Set.of("wallet", "banking", "platform"),
+            "reconciliation", Set.of("wallet", "payment", "platform"),
             "platform", Set.of());
 
     private static final Policy PRODUCTION_POLICY = new Policy(
@@ -27,7 +28,9 @@ final class ModuleArchitectureVerifier {
                     "wallet.api.WalletCreationApi", Set.of("wallet", "onboarding"),
                     "wallet.api.WalletPostingApi", Set.of("wallet", "payment"),
                     "banking.api.BankEligibilityApi", Set.of("banking", "payment"),
-                    "platform.api.outbox.OutboxAppendPort", Set.of("platform", "payment")
+                    "platform.api.outbox.OutboxAppendPort", Set.of("platform", "payment"),
+                    "wallet.api.WalletReconciliationReadApi", Set.of("wallet", "reconciliation"),
+                    "payment.api.PaymentReconciliationReadApi", Set.of("payment", "reconciliation")
             ),
             Map.of(), Map.of());
 
@@ -88,7 +91,9 @@ final class ModuleArchitectureVerifier {
                        "wallet.api.WalletCreationApi", Set.of("wallet", "onboarding"),
                        "wallet.api.WalletPostingApi", Set.of("wallet", "payment"),
                        "banking.api.BankEligibilityApi", Set.of("banking", "payment"),
-                       "platform.api.outbox.OutboxAppendPort", Set.of("platform", "payment")),
+                       "platform.api.outbox.OutboxAppendPort", Set.of("platform", "payment"),
+                       "wallet.api.WalletReconciliationReadApi", Set.of("wallet", "reconciliation"),
+                       "payment.api.PaymentReconciliationReadApi", Set.of("payment", "reconciliation")),
                 Map.of(), Map.of());
     }
 

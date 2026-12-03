@@ -442,7 +442,7 @@ Không commit dump chứa secret/PII hoặc artifact tải quá lớn; dùng see
 | C07-B | B | TODO | Worker/inbox/recovery, A review |
 | C08-A | A | MERGED PR #15 | v2 bounded cursor/detail, legacy v1 deprecated; 100k OR/UNION evidence, no new index; C08-A-r1 |
 | C09-A / C09-B | A / B | C09-A LOCAL VERIFIED / CHỜ CI + A / C09-B MERGED PR #13 | A: safe errors/trace, JWT identity, bounded Payment telemetry và artifact guard; C09-A-r1 |
-| C10-B / C11-B | B | TODO | Reconciliation / benchmark cuối, A review |
+| C10-B / C11-B | B | C10-B READY FOR A candidate / C11-B TODO | C10-B QA09 + MySQL candidate complete; V6 must be rebased after C07-B/V4, then A review. C11 remains separate. |
 | C12-B / C12-A | B / A | TODO | B bàn giao vận hành, A release |
 
 Trạng thái triển khai: TODO → READY → IN PROGRESS → CI RUNNING → READY FOR A → ACCEPTED BY A → MERGED. PR A vẫn ghi rõ tự kiểm tra, không có bước review của B. FAIL/REQUEST CHANGES quay lại IN PROGRESS; BLOCKED ghi dependency và điều kiện mở chặn. VERIFIED chỉ nói bằng chứng kỹ thuật, không tự thay ACCEPTED BY A. Các checkbox mẫu mặc định chưa tick; chỉ tick trong contract của candidate đã kiểm tra. Không đánh toàn bộ C00/C02 hoàn tất khi mới xong test/CI.

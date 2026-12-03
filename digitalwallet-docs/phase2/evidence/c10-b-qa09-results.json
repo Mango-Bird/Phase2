@@ -1,0 +1,43 @@
+{
+  "ticket": "C10-B",
+  "campaign": "QA09",
+  "executedAt": "2026-12-02T14:44:00+07:00",
+  "environment": {
+    "database": "Testcontainers MySQL 8.4.13",
+    "schema": "isolated c10_reconciliation",
+    "applicationIsolation": "REPEATABLE_READ",
+    "command": "gradlew.bat test --tests sa.uet.digitalwallet_system.reconciliation.* --tests sa.uet.digitalwallet_system.migration.DatabaseMigrationIntegrationTest --tests sa.uet.digitalwallet_system.architecture.ModuleArchitectureTest --tests sa.uet.digitalwallet_system.architecture.ArchitectureRuleProofTest"
+  },
+  "dataset": {
+    "openingWallets": [
+      {"walletId": 10, "openingBalance": 100, "status": "ACTIVE"},
+      {"walletId": 20, "openingBalance": 50, "status": "FROZEN"},
+      {"walletId": 30, "openingBalance": 700, "status": "CLOSED"}
+    ],
+    "batchSizesExercised": [1, 2, 500],
+    "moneyUnit": "integer VND"
+  },
+  "scenarios": [
+    {"id": "A", "name": "healthy business flow", "result": "PASS", "raw": {"topup": 25, "replays": 1, "committedTransactions": 1, "outboxEvents": 1, "actualBalance": 125, "findings": 0}},
+    {"id": "A2", "name": "mixed effects and keyset pages", "result": "PASS", "raw": {"topup": 100, "withdraw": 30, "transfer": 50, "wallet10Expected": 120, "wallet20Expected": 100, "wallet30Expected": 700, "findings": 0}},
+    {"id": "B", "name": "incorrect balance", "result": "PASS", "raw": {"walletId": 10, "opening": 100, "expected": 120, "actual": 127, "deltaActualMinusExpected": 7, "findingType": "BALANCE_MISMATCH"}},
+    {"id": "C", "name": "missing transaction history", "result": "PASS", "raw": {"walletId": 10, "opening": 100, "expected": 100, "actual": 120, "deltaActualMinusExpected": 20, "findingType": "BALANCE_MISMATCH"}},
+    {"id": "D", "name": "concurrent committed payment", "result": "PASS", "raw": {"concurrentTopup": 25, "duringSnapshotFindings": 0, "nextSnapshotFindings": 0, "guarantee": "the run saw neither side of the later commit; the following run saw both"}},
+    {"id": "E", "name": "legacy and post-baseline wallets", "result": "PASS", "raw": {"legacyMissingOpening": "INSUFFICIENT_DATA", "postBaselineZeroOpeningMatched": true, "nonZeroLegacyOpeningsMatched": true}},
+    {"id": "F", "name": "bounded partial run", "result": "PASS", "raw": {"maxFindings": 1, "status": "PARTIAL", "persistedFindings": 1, "moneyRowsMutatedByReconciliation": 0}},
+    {"id": "G", "name": "wide intermediate precision", "result": "PASS", "raw": {"expected": "27670116110564327421", "findingType": "MONEY_INVARIANT", "overflow": false}},
+    {"id": "H", "name": "execution failure classification", "result": "PASS", "raw": {"status": "FAILED", "errorCode": "EXECUTION_FAILURE", "moneyFindings": 0}},
+    {"id": "I", "name": "query plan/index contract", "result": "PASS", "raw": {"sourcePossibleIndex": "idx_tx_source_reconcile", "targetPossibleIndex": "idx_tx_target_reconcile"}}
+  ],
+  "targetedTestResult": {"tests": 36, "passed": 36, "failures": 0, "errors": 0, "skipped": 0},
+  "fullRegression": {
+    "command": "gradlew.bat clean build --no-daemon --stacktrace",
+    "duration": "PT11M40S",
+    "tests": 356,
+    "passed": 356,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "result": "BUILD SUCCESSFUL"
+  }
+}
