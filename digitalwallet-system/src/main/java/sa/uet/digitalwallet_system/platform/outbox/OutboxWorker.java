@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Component("outboxDeliveryWorker")
@@ -23,27 +24,34 @@ public final class OutboxWorker implements SmartLifecycle {
     private final OutboxWorkerObserver observer;
     private final CorrelationIdProvider correlationIds;
     private final boolean enabled;
+    private final int concurrency;
     private final int batchSize;
     private final Duration lease;
     private final Duration pollInterval;
+    private final Duration idlePollInterval;
     private final int maxAttempts;
     private final int jitterMillis;
     private final String owner;
     private final AtomicBoolean running = new AtomicBoolean();
+    private volatile long nextDatabasePollNanos;
     private ScheduledExecutorService scheduler;
 
     public OutboxWorker(JdbcOutboxWorkerStore store, List<EventHandlerPort> handlers,
                         OutboxWorkerObserver observer, CorrelationIdProvider correlationIds,
                         @Value("${app.outbox.worker.enabled:false}") boolean enabled,
-                        @Value("${app.outbox.worker.batch-size:50}") int batchSize,
+                        @Value("${app.outbox.worker.concurrency:8}") int concurrency,
+                        @Value("${app.outbox.worker.batch-size:100}") int batchSize,
                         @Value("${app.outbox.worker.lease:30s}") Duration lease,
-                        @Value("${app.outbox.worker.poll-interval:1s}") Duration pollInterval,
+                        @Value("${app.outbox.worker.poll-interval:50ms}") Duration pollInterval,
+                        @Value("${app.outbox.worker.idle-poll-interval:1s}") Duration idlePollInterval,
                         @Value("${app.outbox.worker.max-attempts:5}") int maxAttempts,
                         @Value("${app.outbox.worker.retry-jitter-max:250ms}") Duration jitterMax,
                         @Value("${app.outbox.worker.owner:}") String configuredOwner) {
+        if (concurrency < 1 || concurrency > 32) throw new IllegalArgumentException("outbox concurrency must be 1..32");
         if (batchSize < 1 || batchSize > 1000) throw new IllegalArgumentException("outbox batch size must be 1..1000");
-        if (lease.isZero() || lease.isNegative() || pollInterval.isZero() || pollInterval.isNegative())
-            throw new IllegalArgumentException("outbox lease and poll interval must be positive");
+        if (lease.isZero() || lease.isNegative() || pollInterval.isZero() || pollInterval.isNegative()
+                || idlePollInterval.isZero() || idlePollInterval.isNegative())
+            throw new IllegalArgumentException("outbox lease and poll intervals must be positive");
         if (maxAttempts != 5) throw new IllegalArgumentException("outbox max attempts must remain 5 under contract v1");
         if (jitterMax.isNegative() || jitterMax.compareTo(Duration.ofMillis(250)) > 0)
             throw new IllegalArgumentException("outbox jitter must be 0..250ms");
@@ -56,9 +64,11 @@ public final class OutboxWorker implements SmartLifecycle {
         this.observer = observer;
         this.correlationIds = correlationIds;
         this.enabled = enabled;
+        this.concurrency = concurrency;
         this.batchSize = batchSize;
         this.lease = lease;
         this.pollInterval = pollInterval;
+        this.idlePollInterval = idlePollInterval;
         this.maxAttempts = maxAttempts;
         this.jitterMillis = Math.toIntExact(jitterMax.toMillis());
         this.owner = configuredOwner == null || configuredOwner.isBlank() ? defaultOwner() : configuredOwner;
@@ -66,13 +76,17 @@ public final class OutboxWorker implements SmartLifecycle {
 
     @Override public void start() {
         if (!enabled || !running.compareAndSet(false, true)) return;
+        nextDatabasePollNanos = 0;
         observer.loopStarted();
-        scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, "outbox-worker");
+        AtomicInteger threadSequence = new AtomicInteger();
+        scheduler = Executors.newScheduledThreadPool(concurrency, task -> {
+            Thread thread = new Thread(task, "outbox-worker-" + threadSequence.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         });
-        scheduler.scheduleWithFixedDelay(this::pollSafely, 0, pollInterval.toMillis(), TimeUnit.MILLISECONDS);
+        for (int index = 0; index < concurrency; index++) {
+            scheduler.scheduleWithFixedDelay(this::pollSafely, 0, pollInterval.toMillis(), TimeUnit.MILLISECONDS);
+        }
     }
 
     @Override public void stop() {
@@ -92,28 +106,37 @@ public final class OutboxWorker implements SmartLifecycle {
 
     @Override public boolean isRunning() { return running.get(); }
 
-    void pollOnce() {
+    boolean pollOnce() {
         ClaimBatch batch = store.claim(batchSize, lease, maxAttempts, owner);
         repeat(batch.reclaimed(), OutboxWorkerObserver.EventResult.RECLAIMED);
         repeat(batch.expiredToDead(), OutboxWorkerObserver.EventResult.DEAD);
         for (OutboxReservation reservation : batch.reservations()) processOne(reservation);
         observer.pollSucceeded();
+        return !batch.reservations().isEmpty() || batch.reclaimed() > 0 || batch.expiredToDead() > 0;
     }
 
     private void pollSafely() {
         if (!running.get()) return;
-        pollOnceSafely();
+        long now = System.nanoTime();
+        if (now < nextDatabasePollNanos) return;
+        if (pollOnceSafely()) {
+            nextDatabasePollNanos = 0;
+        } else {
+            nextDatabasePollNanos = System.nanoTime() + idlePollInterval.toNanos();
+        }
     }
 
-    void pollOnceSafely() {
+    boolean pollOnceSafely() {
         try {
-            pollOnce();
+            return pollOnce();
         } catch (DataAccessException failure) {
             observer.pollFailed(OutboxWorkerObserver.FailureReason.DB_ERROR);
             log.warn("outbox_poll_failed owner={} reason=db_error", owner);
+            return true;
         } catch (RuntimeException failure) {
             observer.pollFailed(OutboxWorkerObserver.FailureReason.UNEXPECTED_ERROR);
             log.warn("outbox_poll_failed owner={} reason=unexpected type={}", owner, failure.getClass().getSimpleName());
+            return true;
         }
     }
 

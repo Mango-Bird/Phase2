@@ -59,3 +59,13 @@ Fix cho recovery harness đi qua cùng safe-poll boundary với production và t
 Targeted MySQL 8.4 sau fix ngày 03/12/2026: QA05 **PASS** trong 7m37s, outage 300,021 ms, backlog 15.000, sáu recovery workers, drain 97,331 ms, 15.000 DONE, 0 DEAD, 22.500 notification, 0 duplicate. Nhóm worker/inbox + QA06 + safe-poll **PASS** 10/10 tests: `OutboxWorkerInboxIntegrationTest` 8, `TwoApplicationWorkerIntegrationTest` 1, `OutboxWorkerSafePollingTest` 1; 0 failures/errors/skips.
 
 Full backend regression sau fix: `./gradlew test --no-daemon --rerun-tasks` → **PASS** trong 14m06s: 352 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,018 ms, backlog 15.000, drain 97,512 ms, 15.000 DONE, 0 DEAD, 22.500 notification và 0 duplicate.
+
+## P2 — production scheduler acceptance
+
+Evidence continuous-poll ở trên không còn được dùng để chứng minh QA05 SLA. QA05 mới khởi động đúng một production `OutboxWorker` qua lifecycle `start()`, bên trong dùng `scheduleWithFixedDelay` concurrency 8. Coordinator chỉ đọc status mỗi 100 ms. Cấu hình cuối lấy từ application properties: batch 100, active delay 50 ms, idle DB poll 1 giây, lease 30 giây, pool tối đa 10.
+
+Final production-component run trên MySQL 8.4.13/Java 21/Windows 11: outage 300.029 giây; 15.000/15.000 Payment thành công, p95 59 ms, max 378 ms; backlog 15.000; recovery 94.009 giây; throughput 159,56 event/s; 15.000 DONE, 0 PENDING/CLAIMED/DEAD, 22.500 notification, 0 duplicate; Hikari peak 8/10. Hai stability runs của cùng scheduler topology trước khi gom thành một component đạt 79.547 và 104.864 giây. Không có `outbox_poll_failed`.
+
+Testcontainers không cung cấp DB CPU telemetry đáng tin cậy, nên evidence không bịa CPU. Resource evidence khả dụng là Hikari peak-active, Payment latency/failure, MySQL deadlock logs và wall-clock throughput. Chi tiết tất cả candidate PASS/FAIL nằm trong `c07-b-qa05-production-scheduler.md`.
+
+Targeted correctness/regression sau scheduler fix: 30/30 PASS, gồm worker/inbox 8, QA06 1, safe/idle scheduler 2, migration 12, observability 5 và architecture 2. Full backend `./gradlew test --no-daemon --rerun-tasks` → **PASS** trong 14m10s: 353 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,013 ms, drain 78,914 ms, throughput 190,08 event/s, 15.000 DONE, 0 PENDING/CLAIMED/DEAD, 0 duplicate; Payment p95 33 ms, max 405 ms; Hikari peak 8/10.
