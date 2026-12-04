@@ -4,7 +4,7 @@
 
 The command has no HTTP endpoint. Run it only from an authorized operations host with the same protected database/JWT environment as the application. It is intentionally opt-in and does not run on a schedule. Never run baseline capture while Payment writers can commit. Onboarding may commit concurrently: the consistent snapshot records explicit wallet membership, so wallets committed after that snapshot use opening zero without timestamp or ID-watermark inference.
 
-V6 must be deployed only after C07-B's V4 is on the target migration history. Never enable Flyway out-of-order mode to work around a missing V4.
+The intended order remains V4 before V6. Because `main@d2e26cc` released V6 without V4, a target may already contain V6 SUCCESS and no V4. Never enable Flyway out-of-order or edit history to work around it. Stop and use the C07-B guarded V7 roll-forward only after A approves that PROPOSED policy and its preflight confirms V4 is the sole ignored migration.
 
 ## 1. Capture one opening baseline
 

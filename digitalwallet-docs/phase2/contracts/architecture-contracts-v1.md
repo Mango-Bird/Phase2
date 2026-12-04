@@ -292,8 +292,11 @@ Chọn **Flyway SQL migrations** ở C02-B. Một owner schema, production Hiber
 | V4 | B C07-B | notifications |
 | V5 | A C08-A | RETIRED/không tạo: EXPLAIN + 100k evidence chọn existing indexes; không tái dùng slot này |
 | V6 | B C10-B | reconciliation openings/runs/findings |
+| V7 | B C07-B | **PROPOSED** compatibility roll-forward cho notification schema khi main đã phát hành V6 trước V4 |
 
 Revision C08-A: sau EXPLAIN/đo 100k rows, C08-A không thêm index và không tạo V5. Slot V5 retired trước khi có migration applied; C10-B V6 cần theo sau V4, không phải chờ một file V5. Index lịch sử trong tương lai phải nhận version mới cao hơn các version đã applied/reserved, không thêm V5 sau V6. Giữ out-of-order disabled và migration applied immutable. [Flyway versioned migration ordering](https://documentation.red-gate.com/fd/versioned-migrations-273973333.html).
+
+**PROPOSED C07-B P2 — chờ A duyệt trước rollout:** `main@d2e26cc` đã chứa V1/V2/V3/V6 nhưng thiếu V4, nên một database đã chạy main có thể có V6 SUCCESS và V4 chưa áp dụng. Không đổi/xóa V4 hoặc V6 và không bật out-of-order. V7 là roll-forward: database có V4 chạy V7 như no-op có kiểm tra; database có V6 nhưng thiếu V4 chỉ được dùng compatibility strategy khi preflight thấy chính xác V6 đã áp dụng và migration duy nhất ở trạng thái IGNORED là V4. Strategy vẫn giữ `outOfOrder=false`, cho phép đúng validation state `*:ignored` sau preflight, rồi V7 tạo hai bảng notification nếu cả hai đều chưa tồn tại. Mọi gap khác hoặc schema chỉ tồn tại một phần phải fail closed. History V4 thiếu tiếp tục được nhận diện rõ; không `repair`, baseline lại hay sửa history/checksum.
 
 DB trống migrate từ V1. DB cũ chỉ được baseline V1 bằng thao tác có kiểm tra metadata/constraint/index và backup trước đó; `baselineOnMigrate=false`. Kiểm tra schema tương đương rồi baseline version 1 rõ ràng; schema khác phải từ chối. Migration đã applied là immutable, sửa bằng migration mới, không tự động clean/drop/undo dữ liệu.
 

@@ -69,3 +69,23 @@ Final production-component run trên MySQL 8.4.13/Java 21/Windows 11: outage 300
 Testcontainers không cung cấp DB CPU telemetry đáng tin cậy, nên evidence không bịa CPU. Resource evidence khả dụng là Hikari peak-active, Payment latency/failure, MySQL deadlock logs và wall-clock throughput. Chi tiết tất cả candidate PASS/FAIL nằm trong `c07-b-qa05-production-scheduler.md`.
 
 Targeted correctness/regression sau scheduler fix: 30/30 PASS, gồm worker/inbox 8, QA06 1, safe/idle scheduler 2, migration 12, observability 5 và architecture 2. Full backend `./gradlew test --no-daemon --rerun-tasks` → **PASS** trong 14m10s: 353 tests, 0 failures, 0 errors, 0 skipped. QA05 trong full suite: outage 300,013 ms, drain 78,914 ms, throughput 190,08 event/s, 15.000 DONE, 0 PENDING/CLAIMED/DEAD, 0 duplicate; Payment p95 33 ms, max 405 ms; Hikari peak 8/10.
+
+## P2 — upgrade từ main đã áp dụng V6 nhưng thiếu V4
+
+Nguồn tái hiện là `origin/main@d2e26cc22bf3c85a23c47deff67d0f020575c7d0`: chỉ có V1/V2/V3/V6. Blob hashes của bốn file trên branch trùng main lần lượt `12637dd`, `73aa6d0`, `3729e27`, `1d7af10`; test copy đúng bốn resource này vào một Flyway filesystem location, không insert history thủ công. MySQL 8.4 thực sự migrate 4 version, history có V6 SUCCESS và không có V4. Dữ liệu seed gồm user/wallet/bank/transaction, một outbox event hợp lệ và reconciliation baseline/membership/opening.
+
+Flyway current set với `outOfOrder=false` tái hiện lỗi `Detected resolved migration not applied to database: 4`. Fix giữ nguyên V4/V6 và thêm V7 roll-forward. `Phase2FlywayMigrationStrategy` chỉ mở validation exception khi V6 đã áp dụng, V4 chưa áp dụng và V4 là IGNORED migration duy nhất; out-of-order vẫn false. V7 tạo cả `notifications` và `outbox_replay_audit` khi đều vắng, no-op khi đều có và từ chối partial schema.
+
+MySQL integration xác minh các path: fresh V1→V7; legacy Phase 1 được verifier baseline V1 rồi V2/V3/V4/V6/V7; V3→V4/V6/V7; exact main V1/V2/V3/V6→V7; V4+V6→V7; restart không lặp. Exact-main path migrate/validate và application startup với Hibernate validate thành công; worker thật claim event seed, ghi đúng một inbox và DONE, duplicate 0. Wallet balance, transaction amount, outbox row và reconciliation rows giữ nguyên; V4 history vẫn vắng, V7 SUCCESS đúng một lần.
+
+| Database đích | Trạng thái xác minh |
+|---|---|
+| MySQL Testcontainers cô lập | VERIFIED; các path trên PASS |
+| Local development | UNKNOWN; không có listener 3306/3307, container hoặc datasource env đang chạy |
+| GitHub Actions | Chỉ database test tạm thời; repository có 0 GitHub Environment và 0 deployment record |
+| Staging/demo | UNKNOWN; không có endpoint/credential trong repository hay quyền truy cập được cấp |
+| Production/deployment thực tế | UNKNOWN; không truy cập và không suy diễn |
+
+Policy V7/validation exception giữ trạng thái **PROPOSED**. A cần xác nhận history các database ngoài harness và duyệt policy trước rollout; nếu một target có gap khác hoặc partial schema, rollout phải dừng.
+
+Regression ngày 05/12/2026: migration matrix MySQL 8.4 **15/15 PASS**; architecture + worker/inbox + QA06 + observability **48/48 PASS**. QA05 standalone PASS: outage 300.017 giây, backlog 15.000, drain 90.579 giây, 15.000 DONE, 0 PENDING/CLAIMED/DEAD, 22.500 notification, 0 duplicate. Full suite đầu ngay sau campaign standalone có 370/371 PASS: QA05 không hoàn tất load tasks trong 60 giây; Docker event chứng minh container bị Testcontainers kill SIGKILL/137 sau assertion khi cleanup, không phải DB chết trước gate. Không tăng timeout hoặc sửa gate. Full suite rerun từ Docker rảnh **371/371 PASS**, 0 failure/error/skip; QA05 outage 300.021 giây, 15.000/15.000 payment thành công, backlog 15.000, drain 107.220 giây, 15.000 DONE, 0 DEAD, 22.500 notification, 0 duplicate, Hikari peak 8/10.
