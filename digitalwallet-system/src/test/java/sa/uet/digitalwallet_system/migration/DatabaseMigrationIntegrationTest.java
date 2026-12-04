@@ -104,15 +104,57 @@ class DatabaseMigrationIntegrationTest {
     }
 
     @Test
-    void freshLatestSchemaAppliesV1ThroughV3AndEnforcesOutboxContract() throws Exception {
+    void upgradesPopulatedV3DatabaseToV6WithoutChangingBusinessDataAndDoesNotRepeat() throws Exception {
+        String url = newSchema("c10_upgrade");
+        installLegacyFixture(url);
+        baselineVerifiedPhase1(url);
+        assertThat(flywayTarget(url, "3").migrate().migrationsExecuted).isEqualTo(2);
+        List<String> before;
+        try (Connection connection = connection(url)) { before = businessSnapshot(connection); }
+
+        Flyway latest = flywayLatest(url);
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
+        try (Connection connection = connection(url)) {
+            assertThat(businessSnapshot(connection)).isEqualTo(before);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_baselines")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_baseline_wallets")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_openings")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_runs")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM reconciliation_findings")).isZero();
+            assertThat(scalar(connection,
+                    "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='6'"))
+                    .isEqualTo(1L);
+            assertThat(scalar(connection,
+                    "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='4'"))
+                    .isEqualTo(1L);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM notifications")).isZero();
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM outbox_replay_audit")).isZero();
+        }
+        assertThat(latest.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    void freshLatestSchemaAppliesAllPresentVersionsAndEnforcesOutboxContract() throws Exception {
         String url = newSchema("c06_fresh");
-        Flyway latest = flywayTarget(url, "3");
-        assertThat(latest.migrate().migrationsExecuted).isEqualTo(3);
+        Flyway latest = flywayLatest(url);
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(5);
 
         try (Connection connection = connection(url)) {
             assertThat(scalar(connection,
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version IN ('1','2','3')"))
                     .isEqualTo(3L);
+            assertThat(scalar(connection,
+                    "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='6'"))
+                    .isEqualTo(1L);
+            assertThat(scalar(connection,
+                    "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='4'"))
+                    .isEqualTo(1L);
+            assertThat(scalar(connection, """
+                    SELECT COUNT(*) FROM information_schema.STATISTICS
+                    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='transactions'
+                      AND INDEX_NAME IN ('idx_tx_source_reconcile','idx_tx_target_reconcile')
+                      AND SEQ_IN_INDEX=2 AND COLUMN_NAME='id'
+                    """)).isEqualTo(2L);
             assertThat(scalar(connection, """
                     SELECT COUNT(*) FROM information_schema.STATISTICS
                     WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='outbox_events'
@@ -179,7 +221,7 @@ class DatabaseMigrationIntegrationTest {
                         JSON_OBJECT(),'PENDING',0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
                     """);
         }
-        Flyway latest = flywayLatest(url);
+        Flyway latest = flywayTarget(url, "4");
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
         try (Connection connection = connection(url)) {
             assertThat(scalar(connection, "SELECT COUNT(*) FROM users WHERE id=701")).isEqualTo(1);

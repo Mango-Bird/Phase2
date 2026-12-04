@@ -73,6 +73,7 @@ class TwoApplicationWorkerIntegrationTest {
                         "--spring.datasource.password=" + MYSQL.getPassword(),
                         "--app.jwt.secret=c07-two-application-integration-secret-0123456789",
                         "--app.outbox.worker.enabled=true", "--app.outbox.worker.owner=" + owner,
+                        "--app.outbox.worker.concurrency=1",
                         "--app.outbox.worker.poll-interval=100ms", "--app.outbox.worker.batch-size=10",
                         "--app.outbox.worker.lease=2s", "--app.outbox.worker.retry-jitter-max=0ms");
     }
