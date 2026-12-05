@@ -100,10 +100,11 @@ class SummarizeRunTests(unittest.TestCase):
                     'extra_tags': 'kind=negative-balance',
                 })
 
-    def invoke(self):
+    def invoke(self, *extra):
         return summarize_run.main([
             '--run-dir', str(self.run_dir), '--k6-exit', '0',
             '--profile', 'smoke', '--repo-root', str(self.root),
+            *extra,
         ])
 
     def report(self):
@@ -115,6 +116,18 @@ class SummarizeRunTests(unittest.TestCase):
         self.assertTrue(report['gate']['mandatoryPassed'])
         self.assertEqual({'409', '500'}, {
             item['actual'] for item in report['failuresByRequestAndActual']})
+
+    def test_explicit_additional_monitoring_wallet_is_in_coverage_gate(self):
+        self.write_reconciliation(16)
+        self.assertEqual(0, self.invoke('--additional-wallets', '1'))
+        report = self.report()
+        self.assertEqual(16, report['walletReconciliation']['expectedWalletCount'])
+        self.assertTrue(report['walletReconciliation']['coverageComplete'])
+
+    def test_negative_additional_wallet_count_is_rejected_in_report(self):
+        self.assertNotEqual(0, self.invoke('--additional-wallets', '-1'))
+        self.assertIn('additional-wallets must be non-negative',
+                      self.report()['completenessErrors'][0])
 
     def test_header_only_reconciliation_writes_report_and_fails(self):
         self.write_reconciliation(0)

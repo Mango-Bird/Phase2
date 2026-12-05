@@ -20,6 +20,9 @@ PROGRESS.md
 # Commit summaries, checksums, sampler data and reconciliation evidence instead.
 benchmark/evidence/**/k6_raw.csv
 
+# C11 harness validation attempts remain local; official summaries/evidence are committed separately.
+benchmark/evidence/C11-B/smoke-*/
+
 # Superseded local attempts kept on disk for comparison; C00-B-redo is canonical.
 benchmark/evidence/C00-B/
 benchmark/evidence/load-baseline-summary.json

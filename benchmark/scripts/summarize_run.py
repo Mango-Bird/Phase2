@@ -276,6 +276,8 @@ def main(argv=None):
     parser.add_argument('--k6-exit', type=int, required=True)
     parser.add_argument('--profile', choices=('smoke', 'load', 'hot-wallet'), required=True)
     parser.add_argument('--repo-root')
+    parser.add_argument('--additional-wallets', type=int, default=0,
+                        help='explicit harness-owned wallets, for example the C11 monitoring identity')
     args = parser.parse_args(argv)
 
     run_dir = os.path.abspath(args.run_dir)
@@ -283,7 +285,9 @@ def main(argv=None):
         os.path.dirname(__file__), '..', '..'))
     errors = []
     try:
-        expected_wallets = expected_wallet_count(args.profile, repo_root)
+        if args.additional_wallets < 0:
+            raise ValueError('additional-wallets must be non-negative')
+        expected_wallets = expected_wallet_count(args.profile, repo_root) + args.additional_wallets
     except (OSError, ValueError, json.JSONDecodeError) as error:
         expected_wallets = None
         errors.append(f'cannot determine expected wallet coverage: {error}')

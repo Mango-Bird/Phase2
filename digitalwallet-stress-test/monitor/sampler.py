@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import re
 from datetime import datetime, timezone
 
 try:
@@ -60,6 +61,69 @@ def sample_system():
 def _get_json(url, timeout=2):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return json.loads(r.read())
+
+
+PROMETHEUS_WATCH = {
+    'http_server_requests_seconds_count',
+    'http_server_requests_seconds_sum',
+    'hikaricp_connections_active',
+    'hikaricp_connections_idle',
+    'hikaricp_connections_pending',
+    'hikaricp_connections_max',
+    'hikaricp_connections_timeout_total',
+    'digitalwallet_payment_conflicts_total',
+    'digitalwallet_payment_retries_total',
+    'digitalwallet_payment_idempotency_replays_total',
+    'digitalwallet_outbox_events',
+    'digitalwallet_outbox_oldest_pending_age_seconds',
+    'digitalwallet_outbox_worker_polls_total',
+    'digitalwallet_outbox_worker_events_total',
+    'digitalwallet_outbox_worker_last_success_age_seconds',
+    'digitalwallet_outbox_worker_up',
+    'digitalwallet_reconciliation_findings',
+}
+
+
+def parse_prometheus(text):
+    """Yield a bounded metric subset; never retain exemplars or arbitrary label values."""
+    line_re = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([^\s]+)')
+    label_re = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"\\])*)"')
+    for line in text.splitlines():
+        if not line or line.startswith('#'):
+            continue
+        match = line_re.match(line)
+        if not match or match.group(1) not in PROMETHEUS_WATCH:
+            continue
+        try:
+            value = float(match.group(3))
+        except ValueError:
+            continue
+        labels = {}
+        for key, raw in label_re.findall(match.group(2) or ''):
+            # The selected repository metrics have bounded labels. Keep only the
+            # explicitly reviewed keys and discard any accidental high-cardinality field.
+            if key in {'method', 'uri', 'status', 'outcome', 'exception', 'pool',
+                       'operation', 'reason', 'attempt', 'replayed', 'result',
+                       'severity'}:
+                labels[key] = bytes(raw, 'utf-8').decode('unicode_escape')
+        yield match.group(1), value, labels
+
+
+def sample_prometheus(url, token_file):
+    if not url or not token_file:
+        return
+    try:
+        with open(token_file, encoding='utf-8') as source:
+            token = source.read().strip()
+        if not token:
+            return
+        request = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}'})
+        with urllib.request.urlopen(request, timeout=2) as response:
+            text = response.read().decode('utf-8', errors='replace')
+        for name, value, labels in parse_prometheus(text):
+            yield ('prometheus', name, value, '', labels)
+    except Exception:
+        return
 
 
 def sample_jvm(base_url):
@@ -200,6 +264,8 @@ def main():
                     help='stop after N seconds; omit to run until killed')
     ap.add_argument('--out', required=True)
     ap.add_argument('--actuator-url', default='http://localhost:8080/actuator')
+    ap.add_argument('--prometheus-url', default=None)
+    ap.add_argument('--bearer-token-file', default=None)
     ap.add_argument('--docker-containers', nargs='*', default=[])
     ap.add_argument('--mysql-container', default=None)
     args = ap.parse_args()
@@ -220,6 +286,9 @@ def main():
 
             ts = now_iso()
             sources = [sample_system, lambda: sample_jvm(args.actuator_url)]
+            if args.prometheus_url and args.bearer_token_file:
+                sources.append(lambda: sample_prometheus(
+                    args.prometheus_url, args.bearer_token_file))
             if args.mysql_container:
                 sources.append(lambda: sample_mysql_docker(args.mysql_container))
             else:
