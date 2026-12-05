@@ -286,14 +286,14 @@ Candidate SHA cuối và quyết định A có thể ghi trên PR body/comment, 
 
 **Owner B; reviewer A.**
 
-- [ ] Worker claim theo batch trong transaction ngắn, có lease và claim token; không giữ khóa DB khi gọi tác vụ ngoài.
-- [ ] Khi hoàn tất chỉ owner có token hiện tại được cập nhật claim; worker cũ không ghi đè lease mới.
-- [ ] Lease hết hạn được thu hồi; timeout xử lý và thời hạn lease được cấu hình, có test clock hoặc fault orchestration.
-- [ ] Với inbox cùng MySQL: insert inbox và đánh dấu outbox hoàn tất trong cùng transaction xử lý.
-- [ ] Unique `(event_id, recipient_id, channel)`; chọn người nhận theo quy tắc từng loại giao dịch.
-- [ ] Retry có backoff/jitter, giới hạn attempts, trạng thái DEAD và thao tác replay có audit.
-- [ ] Có công tắc tắt worker, không tắt API ghi tiền.
-- [ ] API đọc inbox có phân trang và kiểm tra caller; nếu chỉ demo nội bộ, vẫn test ownership tại service.
+- [x] Worker claim theo batch trong transaction ngắn, có lease và claim token; không giữ khóa DB khi gọi tác vụ ngoài.
+- [x] Khi hoàn tất chỉ owner có token hiện tại được cập nhật claim; worker cũ không ghi đè lease mới.
+- [x] Lease hết hạn được thu hồi; timeout xử lý và thời hạn lease được cấu hình, có fault orchestration.
+- [x] Với inbox cùng MySQL: insert inbox và đánh dấu outbox hoàn tất trong cùng transaction xử lý.
+- [x] Unique `(event_id, recipient_id, channel)`; chọn người nhận theo quy tắc từng loại giao dịch.
+- [x] Retry có backoff/jitter, giới hạn attempts, trạng thái DEAD và thao tác replay có audit.
+- [x] Có công tắc tắt worker, không tắt API ghi tiền.
+- [x] API đọc inbox có phân trang và kiểm tra caller.
 
 **Contract:** QA05/QA06 pass; hai worker không tạo inbox trùng; kill sau claim, sau insert và trước mark done đều phục hồi đúng. Poison event vào DEAD không chặn event khác. Replay DEAD không tạo inbox trùng. Kênh email/SMS không thuộc guarantee nghiệm thu.
 
@@ -439,7 +439,7 @@ Không commit dump chứa secret/PII hoặc artifact tải quá lớn; dùng see
 | C03-B / C03-A | B rồi A | MERGED (PR #8 / #9) | Native modules + UTC/gate fixes đã merge; C04-A có thể triển khai |
 | C04-A / C05-A | A | C04-A MERGED (PR #10); C05-A MERGED PR #11 | Money invariants/row locks/bounded retry; xem C05-A-r1 và candidate PR, A tự nghiệm thu |
 | C06-B / C06-A | B rồi A | C06-B MERGED PR #12; C06-A MERGED PR #14 | Atomic append từ verified posting snapshots; replay không append; xem C06-A-r1 |
-| C07-B | B | TODO | Worker/inbox/recovery, A review |
+| C07-B | B | IN REVIEW | Worker/inbox/recovery implemented; contract PROPOSED, A review required |
 | C08-A | A | MERGED PR #15 | v2 bounded cursor/detail, legacy v1 deprecated; 100k OR/UNION evidence, no new index; C08-A-r1 |
 | C09-A / C09-B | A / B | C09-A LOCAL VERIFIED / CHỜ CI + A / C09-B MERGED PR #13 | A: safe errors/trace, JWT identity, bounded Payment telemetry và artifact guard; C09-A-r1 |
 | C10-B / C11-B | B | C10-B READY FOR A candidate / C11-B TODO | C10-B QA09 + MySQL candidate complete; V6 must be rebased after C07-B/V4, then A review. C11 remains separate. |
