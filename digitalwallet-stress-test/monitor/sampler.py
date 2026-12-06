@@ -20,8 +20,9 @@ from datetime import datetime, timezone
 try:
     import psutil
 except ImportError:
-    print("ERROR: pip install psutil", file=sys.stderr)
-    sys.exit(1)
+    # Parsing helpers are imported by the dependency-free CI regression suite.
+    # The executable sampler still fails clearly before opening its output.
+    psutil = None
 
 
 def now_iso():
@@ -258,6 +259,8 @@ def sample_mysql_docker(container):
 # ── main ────────────────────────────────────────────────────────────────────
 
 def main():
+    if psutil is None:
+        raise SystemExit("ERROR: sampler runtime requires psutil (pip install psutil)")
     ap = argparse.ArgumentParser()
     ap.add_argument('--interval', type=float, default=2.0)
     ap.add_argument('--duration', type=float, default=None,

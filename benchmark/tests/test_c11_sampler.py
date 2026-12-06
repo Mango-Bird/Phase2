@@ -1,5 +1,7 @@
 import importlib.util
+import builtins
 import re
+import types
 import unittest
 from pathlib import Path
 
@@ -12,6 +14,23 @@ SPEC.loader.exec_module(sampler)
 
 
 class PrometheusSamplerTests(unittest.TestCase):
+    def test_missing_psutil_allows_import_but_runtime_fails_clearly(self):
+        source = SAMPLER_PATH.read_text(encoding='utf-8')
+        original_import = builtins.__import__
+
+        def import_without_psutil(name, *args, **kwargs):
+            if name == 'psutil':
+                raise ImportError('simulated missing psutil')
+            return original_import(name, *args, **kwargs)
+
+        module = types.ModuleType('sampler_without_psutil')
+        module.__dict__['__builtins__'] = dict(
+            vars(builtins), __import__=import_without_psutil)
+        exec(compile(source, str(SAMPLER_PATH), 'exec'), module.__dict__)
+        self.assertIsNone(module.psutil)
+        with self.assertRaisesRegex(SystemExit, 'runtime requires psutil'):
+            module.main()
+
     def test_keeps_reviewed_metrics_and_bounded_labels(self):
         text = (
             '# HELP digitalwallet_outbox_events Current rows\n'
