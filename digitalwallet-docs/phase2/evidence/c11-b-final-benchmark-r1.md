@@ -67,8 +67,21 @@ zero business conflict.
 - Per-run summary, k6 summary, sampler, reconciliation và Phase 2 verification nằm dưới từng thư mục run.
 - Raw manifest/checksum: `benchmark/evidence/C11-B/campaign-manifest.json`.
 - Lệnh chạy được ghi trong `benchmark/c11/README.md`.
-- Bốn raw CSV không vào Git. Workflow handoff dùng private HTTPS staging, kiểm tra byte/SHA-256 rồi
-  upload bốn artifact riêng với requested retention 30 ngày.
+- Bốn raw CSV không vào Git. [Workflow handoff `47668956808`](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808)
+  đã tải qua private HTTPS staging, kiểm tra byte/SHA-256 và upload thành công bốn artifact riêng.
+- Artifact: [load-run-01](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808/artifacts/15995544610),
+  [load-run-02](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808/artifacts/15996515259),
+  [load-run-03](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808/artifacts/15996246013) và
+  [hot-wallet-run-01](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808/artifacts/15995677929).
+  GitHub API xác nhận cả bốn chưa expired và hết hạn ngày **05/01/2027**, đúng 30 ngày yêu cầu.
 
-Artifact URL, expiry thực tế, PR head và CI URL chỉ được bổ sung sau khi GitHub xác nhận; tài liệu
-không nhận local checksum là artifact upload thành công.
+Sau upload, local server/tunnel đã dừng, container tunnel bị gỡ và hai transfer secrets bị xóa.
+Không URL/token nào được ghi vào Git hoặc Actions logs.
+
+CI candidate `1d8f190958b788299c840d756b24a959c74d5c62`: push run
+[`47669448244`](https://github.com/Mango-Bird/Phase2/actions/runs/47669448244) và PR run
+[`47669453206`](https://github.com/Mango-Bird/Phase2/actions/runs/47669453206) đều SUCCESS. Artifact
+JUnit của PR run có 54 XML, 371/371 PASS, 0 failure/error/skip; harness có 29/29 PASS. Lỗi CI đầu
+tiên được giữ trong history: module sampler từng exit khi import nếu runner thiếu `psutil`; fix dời
+dependency gate về entrypoint runtime, nên sampler thật vẫn fail rõ khi thiếu dependency còn parser
+thuần có thể được unit-test trên runner tối thiểu.
