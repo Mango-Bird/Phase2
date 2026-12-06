@@ -1,0 +1,111 @@
+{
+  "generatedAt": "2026-12-06T15:42:50.815008+00:00",
+  "baselineSource": "benchmark\\evidence\\C00-B-redo\\aggregate-summary.json",
+  "baselineMedian": {
+    "achievedRps": 92.55233992372415,
+    "p95Ms": 357.556328
+  },
+  "runs": [
+    {
+      "requests": 180889,
+      "achievedRps": 93.61209318467453,
+      "p50Ms": 14.917002,
+      "p95Ms": 499.2580998000001,
+      "p99Ms": 3748.8878163199997,
+      "httpFailedRate": 0.04522110244404027,
+      "unexpectedFailures": 1,
+      "droppedIterations": null,
+      "rawSha256": "0f50a65623411536ba397be2f6094bc7200f2bfe846faa6e793e514523ab28db",
+      "mandatoryPassed": true,
+      "name": "load-run-01"
+    },
+    {
+      "requests": 175369,
+      "achievedRps": 90.74107283690378,
+      "p50Ms": 15.249611,
+      "p95Ms": 1843.1247504,
+      "p99Ms": 5360.182696000006,
+      "httpFailedRate": 0.04476845964794234,
+      "unexpectedFailures": 1,
+      "droppedIterations": null,
+      "rawSha256": "359b6e83e8fd7ad1e573ef958789c6ae3c55374fd6953ce37fe80b41cd49a69a",
+      "mandatoryPassed": true,
+      "name": "load-run-02"
+    },
+    {
+      "requests": 104969,
+      "achievedRps": 39.20573668542167,
+      "p50Ms": 27.643587,
+      "p95Ms": 3181.130173399999,
+      "p99Ms": 6208.181401879991,
+      "httpFailedRate": 0.04419400013337271,
+      "unexpectedFailures": 0,
+      "droppedIterations": null,
+      "rawSha256": "62855b0977eeca2e18adeb74d5c8e79881e4995627c52907d0695647da06cf4e",
+      "mandatoryPassed": true,
+      "name": "load-run-03"
+    }
+  ],
+  "statistics": {
+    "achievedRps": {
+      "min": 39.20573668542167,
+      "median": 90.74107283690378,
+      "max": 93.61209318467453,
+      "mean": 74.51963423566666,
+      "coefficientOfVariation": 0.3354577575720212
+    },
+    "p50Ms": {
+      "min": 14.917002,
+      "median": 15.249611,
+      "max": 27.643587,
+      "mean": 19.270066666666665,
+      "coefficientOfVariation": 0.3073435046177602
+    },
+    "p95Ms": {
+      "min": 499.2580998000001,
+      "median": 1843.1247504,
+      "max": 3181.130173399999,
+      "mean": 1841.1710078666663,
+      "coefficientOfVariation": 0.5946598964472264
+    },
+    "p99Ms": {
+      "min": 3748.8878163199997,
+      "median": 5360.182696000006,
+      "max": 6208.181401879991,
+      "mean": 5105.7506380666655,
+      "coefficientOfVariation": 0.19977364998075445
+    },
+    "unexpectedFailures": {
+      "min": 0,
+      "median": 1,
+      "max": 1,
+      "mean": 0.6666666666666666,
+      "coefficientOfVariation": 0.7071067811865476
+    }
+  },
+  "hotWallet": {
+    "requests": 164722,
+    "achievedRps": 85.18922333927112,
+    "p50Ms": 45.7286545,
+    "p95Ms": 3471.2795971999935,
+    "p99Ms": 7337.301991950025,
+    "httpFailedRate": 0.12186593169097024,
+    "unexpectedFailures": 12629,
+    "droppedIterations": null,
+    "rawSha256": "13d4c4ceb8030c0e1308d885b0cf7b5010b82a17a7de99b70007c981a1488d55",
+    "mandatoryPassed": true
+  },
+  "comparisonPercent": {
+    "achievedRpsPercent": -1.9570192264324144,
+    "p50Percent": 79.33912376314589,
+    "p95Percent": 415.4781515711282,
+    "p99Percent": 20.68741387296692
+  },
+  "qa08": {
+    "throughputNotDownMoreThan10Percent": true,
+    "p95NotUpMoreThan10Percent": false,
+    "allRunMandatoryGatesPassed": true,
+    "passed": false
+  },
+  "errors": []
+}

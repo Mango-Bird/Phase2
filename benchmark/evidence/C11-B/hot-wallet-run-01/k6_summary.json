@@ -1,0 +1,209 @@
+{
+    "metrics": {
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "iteration_duration": {
+            "p(90)": 1910429.358881,
+            "p(95)": 1915669.7586165,
+            "p(99)": 1919745.02735565,
+            "avg": 1861534.5553913156,
+            "min": 1801106.353703,
+            "med": 1862202.492079,
+            "max": 1921009.162273
+        },
+        "unexpected_failure": {
+            "fails": 152090,
+            "passes": 12629,
+            "value": 0.07666996521348478
+        },
+        "vus": {
+            "max": 200,
+            "value": 1,
+            "min": 1
+        },
+        "http_req_duration": {
+            "max": 17196.964284,
+            "p(90)": 1481.3587105,
+            "p(95)": 3471.2795971999935,
+            "p(99)": 7337.301991950025,
+            "avg": 559.079627568349,
+            "min": 1.146207,
+            "med": 45.7286545
+        },
+        "http_req_blocked": {
+            "p(99)": 0.6280167100000004,
+            "avg": 0.049176434526050194,
+            "min": 0.00115,
+            "med": 0.008792,
+            "max": 591.421344,
+            "p(90)": 0.025409799999999986,
+            "p(95)": 0.1009961499999997
+        },
+        "http_req_receiving": {
+            "avg": 0.2583120186374572,
+            "min": -2.155554,
+            "med": 0.155661,
+            "max": 112.062783,
+            "p(90)": 0.4321294,
+            "p(95)": 0.6669080499999965,
+            "p(99)": 1.8669387800000072
+        },
+        "data_sent": {
+            "count": 80768100,
+            "rate": 41770.81209303301
+        },
+        "http_reqs": {
+            "count": 164722,
+            "rate": 85.18922333927112
+        },
+        "http_req_waiting": {
+            "p(90)": 1480.9360297999997,
+            "p(95)": 3470.802157399997,
+            "p(99)": 7336.915971520022,
+            "avg": 558.7559227140066,
+            "min": 1.03757,
+            "med": 45.3369855,
+            "max": 17196.816037
+        },
+        "http_req_failed": {
+            "passes": 20074,
+            "fails": 144648,
+            "value": 0.12186593169097024
+        },
+        "iterations": {
+            "count": 200,
+            "rate": 0.10343393516260259
+        },
+        "http_req_connecting": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.3986934600000006,
+            "avg": 0.019104388242007712,
+            "min": 0,
+            "med": 0,
+            "max": 195.160465
+        },
+        "checks": {
+            "fails": 12629,
+            "passes": 152090,
+            "value": 0.9233300347865152
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 33.721588499999996,
+            "max": 15009.941609,
+            "p(90)": 966.0671465000006,
+            "p(95)": 2825.697047949999,
+            "p(99)": 5838.40025615,
+            "avg": 425.1195818603891,
+            "min": 1.146207
+        },
+        "data_received": {
+            "count": 651602473,
+            "rate": 336989.0397203675
+        },
+        "request_outcome": {
+            "rate": 85.18767183024369,
+            "count": 164719
+        },
+        "http_req_sending": {
+            "p(90)": 0.1097799,
+            "p(95)": 0.14120079999999993,
+            "p(99)": 0.26045001000000095,
+            "avg": 0.06539283570500677,
+            "min": 0.00543,
+            "med": 0.045392,
+            "max": 86.463163
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 200,
+            "max": 200
+        }
+    },
+    "setup_data": {
+        "receivingWalletNumbers": [
+            "794846322975"
+        ],
+        "runId": "mxbynut916bz",
+        "startTime": 1796568775368,
+        "testEndTime": 1796570695368
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "register_status": {
+                "fails": 0,
+                "name": "register_status",
+                "path": "::register_status",
+                "id": "34bb0434c298ea21063f05c6b8b2bbc2",
+                "passes": 200
+            },
+            "login_status": {
+                "name": "login_status",
+                "path": "::login_status",
+                "id": "b5ca5b0722d53d4efdd33fe5abe5887b",
+                "passes": 1340,
+                "fails": 0
+            },
+            "linkBank_status": {
+                "id": "9e034750be9ae57896cd78d2287cc505",
+                "passes": 1516,
+                "fails": 0,
+                "name": "linkBank_status",
+                "path": "::linkBank_status"
+            },
+            "viewBalance_status": {
+                "name": "viewBalance_status",
+                "path": "::viewBalance_status",
+                "id": "27651ac6c9052dd32978b92a9e07f937",
+                "passes": 23453,
+                "fails": 0
+            },
+            "viewHistory_status": {
+                "passes": 9478,
+                "fails": 0,
+                "name": "viewHistory_status",
+                "path": "::viewHistory_status",
+                "id": "5fbadef8fad0be79817b92164d003b3c"
+            },
+            "topUp_status": {
+                "name": "topUp_status",
+                "path": "::topUp_status",
+                "id": "8ffb3aa1f73bb1454d11c39ca4d87d25",
+                "passes": 42169,
+                "fails": 0
+            },
+            "viewAccounts_status": {
+                "name": "viewAccounts_status",
+                "path": "::viewAccounts_status",
+                "id": "ace7b74c2ed9cc8f155f50f798ee3d1f",
+                "passes": 14278,
+                "fails": 0
+            },
+            "transfer_status": {
+                "fails": 12629,
+                "name": "transfer_status",
+                "path": "::transfer_status",
+                "id": "b5f91a3d347519dc1c691d5499ecf4c8",
+                "passes": 39951
+            },
+            "withdraw_status": {
+                "passes": 19705,
+                "fails": 0,
+                "name": "withdraw_status",
+                "path": "::withdraw_status",
+                "id": "c4df2f4933b2e17ccc08a4c1ca82aeae"
+            }
+        }
+    }
+}

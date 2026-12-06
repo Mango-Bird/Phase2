@@ -1,0 +1,8 @@
+check_name	total_count	failure_count	negative_count
+wallets	251	0	0
+check_name	transaction_count	event_count	missing_event_count	orphan_event_count
+transaction_outbox	117779	117779	0	0
+check_name	pending_count	claimed_count	done_count	dead_count	total_count
+outbox_status	0	0	117779	0	117779
+check_name	inbox_count	duplicate_count
+inbox	168786	0

@@ -111,7 +111,7 @@ def main(argv=None):
     qa08['passed'] = all(qa08.values())
     result = {
         'generatedAt': datetime.now(timezone.utc).isoformat(),
-        'baselineSource': os.path.abspath(args.baseline),
+        'baselineSource': os.path.normpath(args.baseline),
         'baselineMedian': {'achievedRps': baseline_rps, 'p95Ms': baseline_p95},
         'runs': runs,
         'statistics': statistics_result,
