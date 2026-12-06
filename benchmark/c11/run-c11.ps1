@@ -26,8 +26,11 @@ if (Test-Path -LiteralPath $runDir) {
     throw "Run directory already exists; refusing to overwrite evidence: $runDir"
 }
 $statusAtStart = @(git -C $repoRoot status --porcelain)
-if ($Official -and $statusAtStart.Count -gt 0) {
-    throw 'Official evidence requires a clean committed worktree for exact source provenance.'
+$sourceChangesAtStart = @($statusAtStart | Where-Object {
+    $_.Substring(3).Replace('\', '/') -notlike 'benchmark/evidence/C11-B/*'
+})
+if ($Official -and $sourceChangesAtStart.Count -gt 0) {
+    throw 'Official evidence requires committed source; only earlier C11 evidence may be uncommitted.'
 }
 
 function Invoke-Docker([string[]]$Arguments) {
@@ -156,7 +159,8 @@ try {
         applicationSourceFingerprint = $sourceFingerprint
         applicationRevisionLabel = $imageRevision
         sutProvenanceVerified = $true
-        dirtyWorktreeAtStart = $statusAtStart.Count -gt 0
+        sourceDirtyAtStart = $sourceChangesAtStart.Count -gt 0
+        priorEvidencePresentAtStart = $statusAtStart.Count -gt $sourceChangesAtStart.Count
         reconciliationBaselineId = $baselineId
         startedAt = (Get-Date).ToUniversalTime().ToString('o')
         os = [System.Environment]::OSVersion.VersionString

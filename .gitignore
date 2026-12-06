@@ -22,6 +22,7 @@ benchmark/evidence/**/k6_raw.csv
 
 # C11 harness validation attempts remain local; official summaries/evidence are committed separately.
 benchmark/evidence/C11-B/smoke-*/
+benchmark/evidence/C11-B/**/*.log
 
 # Superseded local attempts kept on disk for comparison; C00-B-redo is canonical.
 benchmark/evidence/C00-B/
