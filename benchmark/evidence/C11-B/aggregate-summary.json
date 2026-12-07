@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T15:42:50.815008+00:00",
+  "generatedAt": "2026-12-07T18:16:58.404842+00:00",
   "baselineSource": "benchmark\\evidence\\C00-B-redo\\aggregate-summary.json",
   "baselineMedian": {
     "achievedRps": 92.55233992372415,

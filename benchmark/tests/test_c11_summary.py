@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -55,6 +56,66 @@ class Phase2GateTests(unittest.TestCase):
         self.assertFalse(gate['mandatoryPassed'])
         self.assertIn('Phase 2 mandatory check failed: outboxDrainedWithoutDead', gate['errors'])
         self.assertIn('Phase 2 mandatory check failed: noDuplicateInboxDelivery', gate['errors'])
+
+    def test_empty_outbox_is_verified_as_zero(self):
+        empty = VALID_TSV.replace('transaction_outbox\t14\t14\t0\t0',
+                                  'transaction_outbox\t0\t0\t0\t0').replace(
+                                      'outbox_status\t0\t0\t14\t0\t14',
+                                      'outbox_status\t0\t0\t0\t0\t0')
+        (self.run_dir / 'phase2-verification.tsv').write_text(empty, encoding='utf-8')
+        self.assertTrue(summarize_c11.phase2_gate(self.run_dir)['mandatoryPassed'])
+
+    def test_pending_events_cannot_pass(self):
+        broken = VALID_TSV.replace('outbox_status\t0\t0\t14\t0\t14',
+                                   'outbox_status\t1\t0\t13\t0\t14')
+        (self.run_dir / 'phase2-verification.tsv').write_text(broken, encoding='utf-8')
+        self.assertFalse(summarize_c11.phase2_gate(self.run_dir)['mandatoryPassed'])
+
+    def test_done_count_must_equal_event_count(self):
+        broken = VALID_TSV.replace('outbox_status\t0\t0\t14\t0\t14',
+                                   'outbox_status\t0\t0\t13\t0\t13')
+        (self.run_dir / 'phase2-verification.tsv').write_text(broken, encoding='utf-8')
+        gate = summarize_c11.phase2_gate(self.run_dir)
+        self.assertFalse(gate['mandatoryPassed'])
+        self.assertIn('Phase 2 mandatory check failed: outboxDrainedWithoutDead', gate['errors'])
+
+    def test_sql_null_is_not_coerced_to_zero(self):
+        broken = VALID_TSV.replace('outbox_status\t0\t0\t14\t0\t14',
+                                   'outbox_status\tNULL\t0\t14\t0\t14')
+        (self.run_dir / 'phase2-verification.tsv').write_text(broken, encoding='utf-8')
+        gate = summarize_c11.phase2_gate(self.run_dir)
+        self.assertFalse(gate['mandatoryPassed'])
+        self.assertTrue(any('pending_count' in error for error in gate['errors']))
+
+    def test_malformed_output_and_query_failure_cannot_pass(self):
+        (self.run_dir / 'phase2-verification.tsv').write_text('not\ta\tsection\n', encoding='utf-8')
+        self.assertFalse(summarize_c11.phase2_gate(self.run_dir)['mandatoryPassed'])
+        (self.run_dir / 'phase2-verification.tsv').unlink()
+        gate = summarize_c11.phase2_gate(self.run_dir)
+        self.assertFalse(gate['mandatoryPassed'])
+        self.assertTrue(any('cannot read' in error for error in gate['errors']))
+
+    def test_failed_drain_manifest_forces_detailed_nonzero_summary(self):
+        report_path = self.run_dir / 'run-summary.json'
+        report_path.write_text(json.dumps({
+            'gate': {}, 'completenessErrors': []
+        }), encoding='utf-8')
+        manifest = self.run_dir / 'manifest.json'
+        manifest.write_text(json.dumps({
+            'drain': {'status': 'FAILED', 'timeoutSeconds': 120,
+                      'durationMilliseconds': 120001, 'reason': 'timeout'},
+            'failures': ['Outbox did not drain within 120 seconds'],
+            'evidenceCollectionErrors': []
+        }), encoding='utf-8')
+        with mock.patch.object(summarize_c11.summarize_run, 'main', return_value=0):
+            exit_code = summarize_c11.main([
+                '--run-dir', str(self.run_dir), '--k6-exit', '0', '--profile', 'smoke',
+                '--repo-root', str(REPO_ROOT), '--harness-manifest', str(manifest)])
+        self.assertEqual(2, exit_code)
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        self.assertFalse(report['gate']['mandatoryPassed'])
+        self.assertEqual('FAILED', report['harnessEvidence']['drain']['status'])
+        self.assertTrue(any('120-second' in error for error in report['completenessErrors']))
 
     def test_reconciliation_findings_cannot_pass(self):
         (self.run_dir / 'reconciliation-command.log').write_text(json.dumps({

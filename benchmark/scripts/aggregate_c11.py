@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 import statistics
 import sys
@@ -19,7 +20,9 @@ def read_json(path):
 
 
 def percent_change(current, baseline):
-    if not isinstance(current, (int, float)) or not isinstance(baseline, (int, float)) or baseline == 0:
+    if (not isinstance(current, (int, float)) or not math.isfinite(current)
+            or not isinstance(baseline, (int, float)) or not math.isfinite(baseline)
+            or baseline == 0):
         return None
     return (current - baseline) * 100.0 / baseline
 
@@ -80,7 +83,8 @@ def main(argv=None):
     baseline_stats = baseline['statistics']
     statistics_result = {}
     for key in ('achievedRps', 'p50Ms', 'p95Ms', 'p99Ms', 'unexpectedFailures'):
-        values = [run[key] for run in runs if isinstance(run.get(key), (int, float))]
+        values = [run[key] for run in runs
+                  if isinstance(run.get(key), (int, float)) and math.isfinite(run[key])]
         if len(values) != len(LOAD_RUNS):
             errors.append(f'missing numeric {key} in one or more standard runs')
         elif values:
@@ -122,7 +126,7 @@ def main(argv=None):
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     with open(args.output, 'w', encoding='utf-8') as target:
-        json.dump(result, target, ensure_ascii=False, indent=2)
+        json.dump(result, target, ensure_ascii=False, indent=2, allow_nan=False)
         target.write('\n')
     return 0 if qa08['passed'] else 2
 

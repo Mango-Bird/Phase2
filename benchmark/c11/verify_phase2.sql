@@ -15,8 +15,8 @@ WITH wallet_ledger AS (
 )
 SELECT 'wallets' AS check_name,
        COUNT(*) AS total_count,
-       SUM(actual_balance <> expected_balance) AS failure_count,
-       SUM(actual_balance < 0) AS negative_count
+       COALESCE(SUM(actual_balance <> expected_balance), 0) AS failure_count,
+       COALESCE(SUM(actual_balance < 0), 0) AS negative_count
 FROM wallet_ledger;
 
 SELECT 'transaction_outbox' AS check_name,
@@ -35,10 +35,10 @@ SELECT 'transaction_outbox' AS check_name,
          WHERE o.event_type = 'payment.completed.v1' AND t.id IS NULL) AS orphan_event_count;
 
 SELECT 'outbox_status' AS check_name,
-       SUM(status = 'PENDING') AS pending_count,
-       SUM(status = 'CLAIMED') AS claimed_count,
-       SUM(status = 'DONE') AS done_count,
-       SUM(status = 'DEAD') AS dead_count,
+       COALESCE(SUM(status = 'PENDING'), 0) AS pending_count,
+       COALESCE(SUM(status = 'CLAIMED'), 0) AS claimed_count,
+       COALESCE(SUM(status = 'DONE'), 0) AS done_count,
+       COALESCE(SUM(status = 'DEAD'), 0) AS dead_count,
        COUNT(*) AS total_count
 FROM outbox_events;
 

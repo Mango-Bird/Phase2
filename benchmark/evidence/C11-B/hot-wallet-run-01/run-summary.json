@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T15:26:00.835638+00:00",
+  "generatedAt": "2026-12-07T18:16:57.063039+00:00",
   "profile": "hot-wallet",
   "k6ExitCode": 0,
   "plannedDurationSec": 1920.0,
@@ -66,190 +66,252 @@
       "min": 0.0,
       "avg": 43.92837837837838,
       "max": 90.4,
-      "samples": 222
-    },
-    "ram.used_bytes.host": {
-      "min": 11127099392.0,
-      "avg": 11555242703.567568,
-      "max": 11915755520.0,
-      "samples": 222
-    },
-    "ram.available_bytes.host": {
-      "min": 662822912.0,
-      "avg": 1023335728.4324324,
-      "max": 1451479040.0,
-      "samples": 222
-    },
-    "ram.percent.host": {
-      "min": 88.5,
-      "avg": 91.86576576576577,
-      "max": 94.7,
-      "samples": 222
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
     "disk.read_bytes.host": {
       "min": 45755549696.0,
       "avg": 49976803743.13513,
       "max": 55725571072.0,
-      "samples": 222
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
     "disk.write_bytes.host": {
       "min": 95166506496.0,
       "avg": 127841646850.3063,
       "max": 164575515136.0,
-      "samples": 222
-    },
-    "net.sent_bytes.host": {
-      "min": 52313622.0,
-      "avg": 74821484.5945946,
-      "max": 86161319.0,
-      "samples": 222
-    },
-    "net.recv_bytes.host": {
-      "min": 1209280910.0,
-      "avg": 1328380380.7747748,
-      "max": 1436223354.0,
-      "samples": 222
-    },
-    "prometheus.digitalwallet_outbox_events.host": {
-      "min": 0.0,
-      "avg": 122.51951951951952,
-      "max": 1817.0,
-      "samples": 666
-    },
-    "prometheus.digitalwallet_outbox_oldest_pending_age_seconds.host": {
-      "min": 0.0,
-      "avg": 6.003254054054055,
-      "max": 59.8269,
-      "samples": 222
-    },
-    "prometheus.digitalwallet_outbox_worker_events_total.host": {
-      "min": 0.0,
-      "avg": 11998.143018018018,
-      "max": 94380.0,
-      "samples": 888
-    },
-    "prometheus.digitalwallet_outbox_worker_last_success_age_seconds.host": {
-      "min": 0.0,
-      "avg": 1.6832297297297298,
-      "max": 20.707,
-      "samples": 222
-    },
-    "prometheus.digitalwallet_outbox_worker_polls_total.host": {
-      "min": 0.0,
-      "avg": 4240.531531531532,
-      "max": 22191.0,
-      "samples": 666
-    },
-    "prometheus.hikaricp_connections_active.host": {
-      "min": 0.0,
-      "avg": 6.436936936936937,
-      "max": 10.0,
-      "samples": 222
-    },
-    "prometheus.hikaricp_connections_idle.host": {
-      "min": 0.0,
-      "avg": 3.563063063063063,
-      "max": 10.0,
-      "samples": 222
-    },
-    "prometheus.hikaricp_connections_max.host": {
-      "min": 10.0,
-      "avg": 10.0,
-      "max": 10.0,
-      "samples": 222
-    },
-    "prometheus.hikaricp_connections_pending.host": {
-      "min": 0.0,
-      "avg": 40.28378378378378,
-      "max": 193.0,
-      "samples": 222
-    },
-    "prometheus.hikaricp_connections_timeout_total.host": {
-      "min": 0.0,
-      "avg": 0.0,
-      "max": 0.0,
-      "samples": 222
-    },
-    "prometheus.http_server_requests_seconds_count.host": {
-      "min": 1.0,
-      "avg": 6959.549152542373,
-      "max": 42169.0,
-      "samples": 2655
-    },
-    "prometheus.http_server_requests_seconds_sum.host": {
-      "min": 0.020329682,
-      "avg": 3338.862105480324,
-      "max": 27131.170277094,
-      "samples": 2655
-    },
-    "mysql.Threads_connected.c11-mysql": {
-      "min": 12.0,
-      "avg": 12.058558558558559,
-      "max": 22.0,
-      "samples": 222
-    },
-    "mysql.Threads_running.c11-mysql": {
-      "min": 2.0,
-      "avg": 7.905405405405405,
-      "max": 12.0,
-      "samples": 222
-    },
-    "mysql.Queries.c11-mysql": {
-      "min": 1820.0,
-      "avg": 2193771.4954954954,
-      "max": 4379244.0,
       "samples": 222,
-      "delta": 4377424.0
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
-    "mysql.Innodb_row_lock_waits.c11-mysql": {
-      "min": 0.0,
-      "avg": 36867.045045045044,
-      "max": 76966.0,
+    "docker.cpu_percent.c11-app-1": {
+      "min": 1.89,
+      "avg": 67.3090990990991,
+      "max": 219.04,
       "samples": 222,
-      "delta": 76966.0
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "docker.cpu_percent.c11-mysql": {
+      "min": 1.02,
+      "avg": 71.99662162162163,
+      "max": 220.96,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "docker.memory_used_bytes.c11-app-1": {
+      "min": 417228390.4,
+      "avg": 596391297.6144143,
+      "max": 611739238.4,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "docker.memory_used_bytes.c11-mysql": {
+      "min": 489684992.0,
+      "avg": 608256738.018018,
+      "max": 728760320.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "docker.pids.c11-app-1": {
+      "min": 73.0,
+      "avg": 250.31981981981983,
+      "max": 269.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "docker.pids.c11-mysql": {
+      "min": 55.0,
+      "avg": 55.76126126126126,
+      "max": 62.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
     "mysql.Innodb_row_lock_time.c11-mysql": {
       "min": 0.0,
       "avg": 1366195.1486486488,
       "max": 3083692.0,
       "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222,
       "delta": 3083692.0
     },
-    "docker.cpu_percent.c11-app-1": {
-      "min": 1.89,
-      "avg": 67.3090990990991,
-      "max": 219.04,
-      "samples": 222
+    "mysql.Innodb_row_lock_waits.c11-mysql": {
+      "min": 0.0,
+      "avg": 36867.045045045044,
+      "max": 76966.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222,
+      "delta": 76966.0
     },
-    "docker.memory_used_bytes.c11-app-1": {
-      "min": 417228390.4,
-      "avg": 596391297.6144143,
-      "max": 611739238.4,
-      "samples": 222
+    "mysql.Queries.c11-mysql": {
+      "min": 1820.0,
+      "avg": 2193771.4954954954,
+      "max": 4379244.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222,
+      "delta": 4377424.0
     },
-    "docker.pids.c11-app-1": {
-      "min": 73.0,
-      "avg": 250.31981981981983,
-      "max": 269.0,
-      "samples": 222
+    "mysql.Threads_connected.c11-mysql": {
+      "min": 12.0,
+      "avg": 12.058558558558559,
+      "max": 22.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
-    "docker.cpu_percent.c11-mysql": {
-      "min": 1.02,
-      "avg": 71.99662162162163,
-      "max": 220.96,
-      "samples": 222
+    "mysql.Threads_running.c11-mysql": {
+      "min": 2.0,
+      "avg": 7.905405405405405,
+      "max": 12.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
-    "docker.memory_used_bytes.c11-mysql": {
-      "min": 489684992.0,
-      "avg": 608256738.018018,
-      "max": 728760320.0,
-      "samples": 222
+    "net.recv_bytes.host": {
+      "min": 1209280910.0,
+      "avg": 1328380380.7747748,
+      "max": 1436223354.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     },
-    "docker.pids.c11-mysql": {
-      "min": 55.0,
-      "avg": 55.76126126126126,
-      "max": 62.0,
-      "samples": 222
+    "net.sent_bytes.host": {
+      "min": 52313622.0,
+      "avg": 74821484.5945946,
+      "max": 86161319.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.digitalwallet_outbox_events.host": {
+      "min": 0.0,
+      "avg": 122.51951951951952,
+      "max": 1817.0,
+      "samples": 666,
+      "nonFiniteSamples": 0,
+      "observedSamples": 666
+    },
+    "prometheus.digitalwallet_outbox_oldest_pending_age_seconds.host": {
+      "min": 0.0,
+      "avg": 6.003254054054055,
+      "max": 59.8269,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.digitalwallet_outbox_worker_events_total.host": {
+      "min": 0.0,
+      "avg": 11998.143018018018,
+      "max": 94380.0,
+      "samples": 888,
+      "nonFiniteSamples": 0,
+      "observedSamples": 888
+    },
+    "prometheus.digitalwallet_outbox_worker_last_success_age_seconds.host": {
+      "min": 0.0,
+      "avg": 1.6832297297297298,
+      "max": 20.707,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.digitalwallet_outbox_worker_polls_total.host": {
+      "min": 0.0,
+      "avg": 4240.531531531532,
+      "max": 22191.0,
+      "samples": 666,
+      "nonFiniteSamples": 0,
+      "observedSamples": 666
+    },
+    "prometheus.hikaricp_connections_active.host": {
+      "min": 0.0,
+      "avg": 6.436936936936937,
+      "max": 10.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.hikaricp_connections_idle.host": {
+      "min": 0.0,
+      "avg": 3.563063063063063,
+      "max": 10.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.hikaricp_connections_max.host": {
+      "min": 10.0,
+      "avg": 10.0,
+      "max": 10.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.hikaricp_connections_pending.host": {
+      "min": 0.0,
+      "avg": 40.28378378378378,
+      "max": 193.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.hikaricp_connections_timeout_total.host": {
+      "min": 0.0,
+      "avg": 0.0,
+      "max": 0.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "prometheus.http_server_requests_seconds_count.host": {
+      "min": 1.0,
+      "avg": 6959.549152542373,
+      "max": 42169.0,
+      "samples": 2655,
+      "nonFiniteSamples": 0,
+      "observedSamples": 2655
+    },
+    "prometheus.http_server_requests_seconds_sum.host": {
+      "min": 0.020329682,
+      "avg": 3338.862105480324,
+      "max": 27131.170277094,
+      "samples": 2655,
+      "nonFiniteSamples": 0,
+      "observedSamples": 2655
+    },
+    "ram.available_bytes.host": {
+      "min": 662822912.0,
+      "avg": 1023335728.4324324,
+      "max": 1451479040.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "ram.percent.host": {
+      "min": 88.5,
+      "avg": 91.86576576576577,
+      "max": 94.7,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
+    },
+    "ram.used_bytes.host": {
+      "min": 11127099392.0,
+      "avg": 11555242703.567568,
+      "max": 11915755520.0,
+      "samples": 222,
+      "nonFiniteSamples": 0,
+      "observedSamples": 222
     }
   },
   "appLogCounts": {
@@ -273,7 +335,8 @@
     "mandatoryPassed": true,
     "performanceErrorsAreInformational": true,
     "sharedC00Passed": true,
-    "phase2Passed": true
+    "phase2Passed": true,
+    "harnessPassed": true
   },
   "completenessErrors": [],
   "phase2Verification": {
@@ -315,5 +378,6 @@
     },
     "mandatoryPassed": true,
     "errors": []
-  }
+  },
+  "harnessEvidence": null
 }

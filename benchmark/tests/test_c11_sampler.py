@@ -1,8 +1,10 @@
 import importlib.util
 import builtins
 import re
+import math
 import types
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 
@@ -50,6 +52,40 @@ class PrometheusSamplerTests(unittest.TestCase):
             'digitalwallet_outbox_worker_up nope\n'
             'digitalwallet_outbox_worker_up 1\n'))
         self.assertEqual([('digitalwallet_outbox_worker_up', 1.0, {})], rows)
+
+    def test_non_finite_prometheus_values_are_preserved_for_summary_accounting(self):
+        rows = list(sampler.parse_prometheus(
+            'digitalwallet_outbox_worker_up NaN\n'
+            'digitalwallet_outbox_worker_up +Inf\n'
+            'digitalwallet_outbox_worker_up -Inf\n'))
+        self.assertTrue(math.isnan(rows[0][1]))
+        self.assertEqual(math.inf, rows[1][1])
+        self.assertEqual(-math.inf, rows[2][1])
+
+    def test_disable_actuator_never_builds_or_calls_legacy_source(self):
+        original = {
+            name: getattr(sampler, name) for name in (
+                'sample_system', 'sample_jvm', 'sample_prometheus',
+                'sample_mysql_docker', 'sample_docker')
+        }
+        called = []
+        try:
+            sampler.sample_system = lambda: iter(())
+            sampler.sample_jvm = lambda url: self.fail(f'unexpected Actuator call: {url}')
+            sampler.sample_prometheus = lambda url, token: called.append(('prometheus', url)) or iter(())
+            sampler.sample_mysql_docker = lambda name: called.append(('mysql', name)) or iter(())
+            sampler.sample_docker = lambda names: called.append(('docker', names)) or iter(())
+            args = SimpleNamespace(
+                disable_actuator=True, actuator_url='http://localhost:8080/actuator',
+                prometheus_url='http://127.0.0.1:19091/actuator/prometheus',
+                bearer_token_file='token', mysql_container='c11-mysql',
+                docker_containers=['c11-app-1'])
+            for source in sampler.build_sources(args):
+                list(source())
+            self.assertEqual(['prometheus', 'mysql', 'docker'], [item[0] for item in called])
+        finally:
+            for name, value in original.items():
+                setattr(sampler, name, value)
 
 
 class K6Phase2CompatibilityTests(unittest.TestCase):

@@ -32,6 +32,23 @@ tham gia median. Một attempt run 03 trước đó bị runtime orchestration t
 `load-run-03-interrupted-runtime/`, đánh dấu `INVALID_INTERRUPTED` và không tham gia aggregate; raw
 không bị xóa hay ghi đè.
 
+### Giới hạn đo của load-run-03
+
+Raw evidence ghi planned duration **1.920 s**, nhưng timestamp workload đầu/cuối trải **2.678 s**;
+sampler chạy **2.704,582 s** với 232 timestamp. `latencyMs.max` đạt **705.322,846 ms**. RAM host
+chạm **98,2%**, available RAM thấp nhất **228.622.336 byte** (228,622 MB; 218,031 MiB). Khoảng
+cách sampler trung bình là **11,708 s**, p95 **9,740 s**, và khoảng cách lớn nhất **705,394 s**.
+
+Các con số trên là quan sát trực tiếp: host gần cạn RAM và cả workload lẫn sampler đều có khoảng
+ngưng dài. Việc host saturation/scheduling delay làm nhiễu latency là một giả thuyết phù hợp với
+evidence, nhưng r1 không có telemetry đủ để chứng minh host stall là nguyên nhân duy nhất, cũng không
+thể quy toàn bộ regression cho application. Vì contract khóa ba run, run 03 vẫn thuộc official median.
+
+Sensitivity không chính thức: nếu chỉ nhìn run 01 và 02, median p95 là **1.171,191 ms**, tăng
+**227,554%** so với C00 median 357,556 ms; riêng run 01 đã tăng **39,631%**, run 02 tăng
+**415,478%**. Median RPS hai run là **92,177**, thay đổi khoảng **-0,406%**. Phân tích này không
+thay thế official aggregate, nhưng cho thấy QA08 p95 vẫn FAIL ngay cả khi không xét run 03.
+
 Mọi official run có k6 exit 0, raw/counter nhất quán, đủ wallet, zero ledger mismatch/negative
 balance/client invariant, đúng một outbox event cho mỗi transaction, zero missing/orphan/DEAD,
 PENDING/CLAIMED cuối run bằng 0, zero duplicate inbox và C10 COMPLETED không finding.
@@ -47,10 +64,14 @@ PENDING/CLAIMED cuối run bằng 0, zero duplicate inbox và C10 COMPLETED khô
 
 **QA08 FAIL** vì p95 vượt budget đã khóa. Không giảm workload, không thay threshold và không loại
 run. Finding `C11-PERF-01`: production worker và Payment cùng dùng pool 10; các run chạm 10 active
-connection, Hikari pending đạt 187–197, MySQL row-lock time delta đạt 336.517–347.764 ms ở run
-01/02 và 337.832 ms ở run 03. Oldest pending tối đa lần lượt 43,67 s, 74,76 s và 702,87 s. Run 03
-còn có mẫu backlog gauge NaN khi snapshot quá freshness deadline, nhưng reconciliation cuối vẫn
-chứng minh drain đầy đủ. Cần A quyết định owner/follow-up tuning; C11 không tự sửa Payment/C07/C09.
+connection, Hikari pending đạt 190/187/197, MySQL row-lock time delta đạt
+336.517/347.764/337.832 ms. Oldest pending tối đa lần lượt 43,67 s, 74,76 s và 702,87 s. Run 03
+có ba sample non-finite cho outbox-events gauge và một sample cho oldest-pending-age khi snapshot quá
+freshness deadline; derived summary loại chúng khỏi thống kê, đếm riêng và giữ JSON strict, còn
+reconciliation cuối vẫn chứng minh drain đầy đủ. Đây là evidence về contention/resource pressure và
+các bottleneck candidate, không chứng minh
+pool size là nguyên nhân duy nhất. Cần A quyết định owner/follow-up tuning và C11-B r2; PR r1 không
+sửa Payment/C07/C09, pool, worker concurrency hay budget.
 
 ## Hot-wallet
 
@@ -78,10 +99,16 @@ zero business conflict.
 Sau upload, local server/tunnel đã dừng, container tunnel bị gỡ và hai transfer secrets bị xóa.
 Không URL/token nào được ghi vào Git hoặc Actions logs.
 
-CI candidate `1d8f190958b788299c840d756b24a959c74d5c62`: push run
-[`47669448244`](https://github.com/Mango-Bird/Phase2/actions/runs/47669448244) và PR run
-[`47669453206`](https://github.com/Mango-Bird/Phase2/actions/runs/47669453206) đều SUCCESS. Artifact
-JUnit của PR run có 54 XML, 371/371 PASS, 0 failure/error/skip; harness có 29/29 PASS. Lỗi CI đầu
-tiên được giữ trong history: module sampler từng exit khi import nếu runner thiếu `psutil`; fix dời
-dependency gate về entrypoint runtime, nên sampler thật vẫn fail rõ khi thiếu dependency còn parser
-thuần có thể được unit-test trên runner tối thiểu.
+Workflow upload one-off chứa SHA/byte-size cố định chỉ phục vụ r1, không có consumer khác trong
+repository và không thể chạy lại sau khi hai secret đã xóa. Workflow được gỡ khỏi candidate sửa
+review trước merge; bốn artifact đã upload và các link trên không bị xóa. Từ r2, raw sampler CSV nên
+được đưa vào archive/artifact cùng manifest và checksum; Git chỉ giữ summary, manifest, checksum và
+artifact reference. Toàn bộ sampler/raw r1, kể cả `INVALID_INTERRUPTED`, vẫn được giữ nguyên trong
+lần review này.
+
+Required CI r1 run [`47671044902`](https://github.com/Mango-Bird/Phase2/actions/runs/47671044902)
+đã SUCCESS trên head `7759388a16de4a244b3a6ca5a299b810c057f57c`. Commit sửa review phải có
+CI riêng; kết quả cũ không được dùng để tuyên bố head mới PASS. Lỗi CI đầu tiên được giữ trong
+history: module sampler từng exit khi import nếu runner thiếu `psutil`; fix dời dependency gate về
+entrypoint runtime, nên sampler thật vẫn fail rõ khi thiếu dependency còn parser thuần có thể được
+unit-test trên runner tối thiểu.

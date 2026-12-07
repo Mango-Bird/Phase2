@@ -18,6 +18,8 @@ $envFile = Join-Path ([System.IO.Path]::GetTempPath()) "phase2-c11-$([guid]::New
 $tokenFile = Join-Path ([System.IO.Path]::GetTempPath()) "phase2-c11-token-$([guid]::NewGuid().ToString('N')).txt"
 $sampler = $null
 $started = $false
+$script:runFailures = [System.Collections.Generic.List[string]]::new()
+$script:evidenceErrors = [System.Collections.Generic.List[string]]::new()
 
 if ($Official -and $Profile -eq 'smoke') {
     throw 'An official C11 run must use load or hot-wallet; smoke is validation only.'
@@ -47,16 +49,6 @@ function Invoke-Compose([string[]]$Arguments) {
     }
 }
 
-function Invoke-Mysql([string]$Sql, [string]$OutputFile) {
-    $Sql | & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db'
-    if ($LASTEXITCODE -ne 0) { throw 'C11 MySQL query failed' }
-    if ($OutputFile) {
-        $Sql | & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db' |
-            Set-Content -LiteralPath $OutputFile -Encoding utf8
-        if ($LASTEXITCODE -ne 0) { throw 'C11 MySQL evidence query failed' }
-    }
-}
-
 function Invoke-ReconciliationCommand([string]$Command, [string]$BaselineId, [string]$OutputFile) {
     $args = @(
         'compose', '--env-file', $envFile, '-p', $ComposeProject, '-f', $composeFile,
@@ -72,6 +64,24 @@ function Invoke-ReconciliationCommand([string]$Command, [string]$BaselineId, [st
     if ($Command -eq 'baseline') { $args += '--app.reconciliation.writers-drained=true' }
     & docker @args 2>&1 | Set-Content -LiteralPath $OutputFile -Encoding utf8
     if ($LASTEXITCODE -ne 0) { throw "Reconciliation $Command command failed" }
+}
+
+function Invoke-EvidenceStep([string]$Name, [scriptblock]$Action) {
+    try {
+        & $Action
+        return $true
+    }
+    catch {
+        $script:evidenceErrors.Add("${Name}: $($_.Exception.Message)")
+        return $false
+    }
+}
+
+function Stop-SamplerSafely {
+    if ($script:sampler -and -not $script:sampler.HasExited) {
+        Stop-Process -Id $script:sampler.Id
+        $script:sampler.WaitForExit()
+    }
 }
 
 function New-MonitoringIdentity([string]$Name, [string]$Password) {
@@ -174,6 +184,7 @@ try {
         k6Image = $K6Image
         composeProject = $ComposeProject
         worker = 'enabled; concurrency=8; batch=100; active=50ms; idle=1s; lease=30s; maxAttempts=5; jitter<=250ms'
+        monitoring = 'Prometheus only at http://127.0.0.1:19091/actuator/prometheus with bearer token; legacy Actuator scraping disabled.'
         monitoringWallets = 1
         topology = 'SUT, MySQL and Dockerized k6 are separate containers on one Docker Desktop host; management is bound to host loopback only.'
         limitation = 'Shared-host contention and the current Docker Desktop memory limit are recorded; this is not an isolated capacity result.'
@@ -183,6 +194,7 @@ try {
     $samplerArgs = @(
         (Join-Path $repoRoot 'digitalwallet-stress-test\monitor\sampler.py'),
         '--interval', '2', '--out', (Join-Path $runDir 'sampler.csv'),
+        '--disable-actuator',
         '--prometheus-url', 'http://127.0.0.1:19091/actuator/prometheus',
         '--bearer-token-file', $tokenFile,
         '--docker-containers', 'c11-app-1', 'c11-mysql',
@@ -203,39 +215,92 @@ try {
     )
     & docker @dockerArgs 2>&1 | Tee-Object -FilePath (Join-Path $runDir 'k6.log')
     $k6Exit = $LASTEXITCODE
+    if ($k6Exit -ne 0) { $script:runFailures.Add("k6 failed (exit=$k6Exit)") }
 
-    Wait-OutboxDrain 120
-    Invoke-ReconciliationCommand 'run' $baselineId (Join-Path $runDir 'reconciliation-command.log')
-    Get-Content (Join-Path $repoRoot 'benchmark\scripts\reconcile.sql') -Raw |
-        & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db' |
-        Set-Content (Join-Path $runDir 'reconciliation.tsv') -Encoding utf8
-    if ($LASTEXITCODE -ne 0) { throw 'Ledger reconciliation query failed' }
-    Get-Content (Join-Path $PSScriptRoot 'verify_phase2.sql') -Raw |
-        & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db' |
-        Set-Content (Join-Path $runDir 'phase2-verification.tsv') -Encoding utf8
-    if ($LASTEXITCODE -ne 0) { throw 'Phase 2 verification query failed' }
+    $drainWatch = [Diagnostics.Stopwatch]::StartNew()
+    $drainStatus = 'PASSED'
+    $drainReason = $null
+    try {
+        Wait-OutboxDrain 120
+    }
+    catch {
+        $drainStatus = 'FAILED'
+        $drainReason = $_.Exception.Message
+        $script:runFailures.Add($drainReason)
+    }
+    finally {
+        $drainWatch.Stop()
+    }
 
-    & docker logs --since $metadata.startedAt c11-app-1 2>&1 |
-        Set-Content (Join-Path $runDir 'app.log') -Encoding utf8
-    & docker logs --since $metadata.startedAt c11-mysql 2>&1 |
-        Set-Content (Join-Path $runDir 'mysql.log') -Encoding utf8
+    [void](Invoke-EvidenceStep 'reconciliation command' {
+        Invoke-ReconciliationCommand 'run' $baselineId (Join-Path $runDir 'reconciliation-command.log')
+    })
+    [void](Invoke-EvidenceStep 'ledger reconciliation query' {
+        Get-Content (Join-Path $repoRoot 'benchmark\scripts\reconcile.sql') -Raw |
+            & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db' |
+            Set-Content (Join-Path $runDir 'reconciliation.tsv') -Encoding utf8
+        if ($LASTEXITCODE -ne 0) { throw 'query failed' }
+    })
+    [void](Invoke-EvidenceStep 'Phase 2 verification query' {
+        Get-Content (Join-Path $PSScriptRoot 'verify_phase2.sql') -Raw |
+            & docker exec -i c11-mysql sh -c 'mysql -uc11app -p"$MYSQL_PASSWORD" -B digitalwallet_db' |
+            Set-Content (Join-Path $runDir 'phase2-verification.tsv') -Encoding utf8
+        if ($LASTEXITCODE -ne 0) { throw 'query failed' }
+    })
+    [void](Invoke-EvidenceStep 'application logs' {
+        & docker logs --since $metadata.startedAt c11-app-1 2>&1 |
+            Set-Content (Join-Path $runDir 'app.log') -Encoding utf8
+        if ($LASTEXITCODE -ne 0) { throw 'docker logs failed' }
+    })
+    [void](Invoke-EvidenceStep 'MySQL logs' {
+        & docker logs --since $metadata.startedAt c11-mysql 2>&1 |
+            Set-Content (Join-Path $runDir 'mysql.log') -Encoding utf8
+        if ($LASTEXITCODE -ne 0) { throw 'docker logs failed' }
+    })
+    [void](Invoke-EvidenceStep 'sampler shutdown' { Stop-SamplerSafely })
 
-    & python (Join-Path $repoRoot 'benchmark\scripts\summarize_c11.py') `
-        --run-dir $runDir --k6-exit $k6Exit --profile $Profile --repo-root $repoRoot `
-        --additional-wallets 1
-    $summaryExit = $LASTEXITCODE
+    $manifestPath = Join-Path $runDir 'manifest.json'
+    $manifest = [ordered]@{
+        runName = $RunName
+        sourceSha = $baseSha
+        generatedAt = (Get-Date).ToUniversalTime().ToString('o')
+        k6ExitCode = $k6Exit
+        drain = [ordered]@{
+            status = $drainStatus
+            timeoutSeconds = 120
+            durationMilliseconds = $drainWatch.ElapsedMilliseconds
+            reason = $drainReason
+        }
+        failures = @($script:runFailures)
+        evidenceCollectionErrors = @($script:evidenceErrors)
+    }
+    $manifest | ConvertTo-Json -Depth 8 | Set-Content $manifestPath -Encoding utf8
+
+    $script:summaryExit = 3
+    [void](Invoke-EvidenceStep 'summary generation' {
+        & python (Join-Path $repoRoot 'benchmark\scripts\summarize_c11.py') `
+            --run-dir $runDir --k6-exit $k6Exit --profile $Profile --repo-root $repoRoot `
+            --additional-wallets 1 --harness-manifest $manifestPath
+        $script:summaryExit = $LASTEXITCODE
+        if ($script:summaryExit -notin @(0, 2)) { throw "summarizer failed (exit=$script:summaryExit)" }
+    })
     $metadata.completedAt = (Get-Date).ToUniversalTime().ToString('o')
     $metadata.k6ExitCode = $k6Exit
-    $metadata.summaryExitCode = $summaryExit
+    $metadata.summaryExitCode = $script:summaryExit
+    $metadata.drainStatus = $drainStatus
+    $metadata.drainDurationMilliseconds = $drainWatch.ElapsedMilliseconds
+    $metadata.evidenceCollectionErrors = @($script:evidenceErrors)
     $metadata | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $runDir 'metadata.json') -Encoding utf8
-    if ($summaryExit -ne 0) { throw "Evidence report failed mandatory gates (exit=$summaryExit)" }
-    if ($k6Exit -ne 0) { throw "k6 failed (exit=$k6Exit)" }
+    if ($script:evidenceErrors.Count -gt 0) {
+        $script:runFailures.Add("Evidence collection had $($script:evidenceErrors.Count) error(s)")
+    }
+    if ($script:summaryExit -ne 0 -and $script:runFailures.Count -eq 0) {
+        $script:runFailures.Add("Evidence report failed mandatory gates (exit=$($script:summaryExit))")
+    }
+    if ($script:runFailures.Count -gt 0) { throw $script:runFailures[0] }
 }
 finally {
-    if ($sampler -and -not $sampler.HasExited) {
-        Stop-Process -Id $sampler.Id
-        $sampler.WaitForExit()
-    }
+    Stop-SamplerSafely
     if (Test-Path -LiteralPath $tokenFile) { Remove-Item -LiteralPath $tokenFile -Force }
     if ($started -and (Test-Path -LiteralPath $envFile)) {
         & docker compose --env-file $envFile -p $ComposeProject -f $composeFile stop 2>$null

@@ -21,5 +21,18 @@ Targeted combined campaign có 100/101 PASS; QA05 duy nhất FAIL vì drain 3.39
 sau khi nhiều Spring/MySQL context cùng chạy. Không xóa run này. QA05 sau đó PASS độc lập và PASS
 trong full suite với cùng production component/config. Chi tiết ở `c11-b-failure-campaign-r1.md`.
 
-QA08 là blocker acceptance. Artifact upload/retention, required CI và A review cũng chưa hoàn tất
-tại thời điểm tạo matrix.
+QA08 là blocker acceptance và contract vẫn **PROPOSED / IN PROGRESS — NOT ACCEPTED**.
+
+## Trạng thái handoff và CI
+
+- Raw artifact handoff run [`47668956808`](https://github.com/Mango-Bird/Phase2/actions/runs/47668956808)
+  đã **SUCCESS** trên SHA `81149adaad8567de476f60d9d5c9b02c728036f8`. Bốn artifact còn tồn tại,
+  chưa expired và GitHub ghi thời điểm hết hạn từ `2027-01-05T15:48:24Z` đến
+  `2027-01-05T15:48:31Z` (30 ngày).
+- Required CI r1 run [`47671044902`](https://github.com/Mango-Bird/Phase2/actions/runs/47671044902)
+  đã **SUCCESS** trên SHA `7759388a16de4a244b3a6ca5a299b810c057f57c`.
+- Commit sửa review tạo sau tài liệu này phải có required CI riêng. SUCCESS của r1 ở trên không được
+  dùng để suy diễn trạng thái cho head mới; URL/kết quả của head sửa review được cập nhật trong PR #19
+  sau khi push.
+- A review và quyết định đối với `C11-PERF-01` vẫn còn mở. Không có mục nào ở đây tự đánh dấu
+  C11-B ACCEPTED.

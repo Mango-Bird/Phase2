@@ -159,6 +159,23 @@ def sample_jvm(base_url):
                 yield ('jvm', name, total, '', None)
 
 
+def build_sources(args):
+    """Build the explicit source list without probing any endpoint."""
+    sources = [sample_system]
+    if not args.disable_actuator:
+        sources.append(lambda: sample_jvm(args.actuator_url))
+    if args.prometheus_url and args.bearer_token_file:
+        sources.append(lambda: sample_prometheus(
+            args.prometheus_url, args.bearer_token_file))
+    if args.mysql_container:
+        sources.append(lambda: sample_mysql_docker(args.mysql_container))
+    else:
+        sources.append(sample_mysql)
+    if args.docker_containers:
+        sources.append(lambda: sample_docker(args.docker_containers))
+    return sources
+
+
 # ── MySQL ───────────────────────────────────────────────────────────────────
 
 def mysql_query(sql, root='root', timeout=3):
@@ -267,6 +284,8 @@ def main():
                     help='stop after N seconds; omit to run until killed')
     ap.add_argument('--out', required=True)
     ap.add_argument('--actuator-url', default='http://localhost:8080/actuator')
+    ap.add_argument('--disable-actuator', action='store_true',
+                    help='do not query the legacy Actuator metrics endpoint')
     ap.add_argument('--prometheus-url', default=None)
     ap.add_argument('--bearer-token-file', default=None)
     ap.add_argument('--docker-containers', nargs='*', default=[])
@@ -288,16 +307,7 @@ def main():
                 break
 
             ts = now_iso()
-            sources = [sample_system, lambda: sample_jvm(args.actuator_url)]
-            if args.prometheus_url and args.bearer_token_file:
-                sources.append(lambda: sample_prometheus(
-                    args.prometheus_url, args.bearer_token_file))
-            if args.mysql_container:
-                sources.append(lambda: sample_mysql_docker(args.mysql_container))
-            else:
-                sources.append(sample_mysql)
-            if args.docker_containers:
-                sources.append(lambda: sample_docker(args.docker_containers))
+            sources = build_sources(args)
             for src in sources:
                 try:
                     for cat, met, val, unit, lab in src():
