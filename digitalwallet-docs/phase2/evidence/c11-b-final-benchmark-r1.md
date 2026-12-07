@@ -107,8 +107,11 @@ artifact reference. Toàn bộ sampler/raw r1, kể cả `INVALID_INTERRUPTED`, 
 lần review này.
 
 Required CI r1 run [`47671044902`](https://github.com/Mango-Bird/Phase2/actions/runs/47671044902)
-đã SUCCESS trên head `7759388a16de4a244b3a6ca5a299b810c057f57c`. Commit sửa review phải có
-CI riêng; kết quả cũ không được dùng để tuyên bố head mới PASS. Lỗi CI đầu tiên được giữ trong
-history: module sampler từng exit khi import nếu runner thiếu `psutil`; fix dời dependency gate về
-entrypoint runtime, nên sampler thật vẫn fail rõ khi thiếu dependency còn parser thuần có thể được
-unit-test trên runner tối thiểu.
+đã SUCCESS trên head `7759388a16de4a244b3a6ca5a299b810c057f57c`. Review-fix head
+`9687c2017f7aebd1947fe722a07f36dddb49d52f` cũng có push run
+[`47891110877`](https://github.com/Mango-Bird/Phase2/actions/runs/47891110877) và PR run
+[`47891124160`](https://github.com/Mango-Bird/Phase2/actions/runs/47891124160) đều SUCCESS; CI
+artifact có 371/371 test PASS, 0 failure/error/skip. Kết quả của mỗi SHA được ghi riêng, không suy diễn
+cho commit sau. Lỗi CI đầu tiên được giữ trong history: module sampler từng exit khi import nếu runner
+thiếu `psutil`; fix dời dependency gate về entrypoint runtime, nên sampler thật vẫn fail rõ khi thiếu
+dependency còn parser thuần có thể được unit-test trên runner tối thiểu.

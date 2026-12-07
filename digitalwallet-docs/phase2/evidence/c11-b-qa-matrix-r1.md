@@ -31,8 +31,11 @@ QA08 là blocker acceptance và contract vẫn **PROPOSED / IN PROGRESS — NOT 
   `2027-01-05T15:48:31Z` (30 ngày).
 - Required CI r1 run [`47671044902`](https://github.com/Mango-Bird/Phase2/actions/runs/47671044902)
   đã **SUCCESS** trên SHA `7759388a16de4a244b3a6ca5a299b810c057f57c`.
-- Commit sửa review tạo sau tài liệu này phải có required CI riêng. SUCCESS của r1 ở trên không được
-  dùng để suy diễn trạng thái cho head mới; URL/kết quả của head sửa review được cập nhật trong PR #19
-  sau khi push.
+- Review-fix SHA `9687c2017f7aebd1947fe722a07f36dddb49d52f` có push CI
+  [`47891110877`](https://github.com/Mango-Bird/Phase2/actions/runs/47891110877) và PR CI
+  [`47891124160`](https://github.com/Mango-Bird/Phase2/actions/runs/47891124160) đều **SUCCESS**.
+  Artifact có 54 JUnit XML, **371/371 PASS**, 0 failure/error/skip; harness **45/45 PASS**.
+- Mọi commit tài liệu sau SHA trên vẫn phải có required CI riêng; không dùng SUCCESS của một SHA để
+  suy diễn trạng thái cho SHA khác. Trạng thái head cuối cùng được theo dõi trong PR #19.
 - A review và quyết định đối với `C11-PERF-01` vẫn còn mở. Không có mục nào ở đây tự đánh dấu
   C11-B ACCEPTED.
