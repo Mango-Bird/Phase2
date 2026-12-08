@@ -173,7 +173,10 @@ try {
 
     $baselineId = [guid]::NewGuid()
     $baseline = Invoke-Reconciliation 'source-app' 'baseline' $baselineId $true
-    if ($baseline.status -ne 'COMPLETE') { throw 'Baseline capture did not complete' }
+    if ($baseline.baselineId -ne $baselineId.ToString() -or $null -eq $baseline.capturedAt `
+            -or [long]$baseline.walletCount -ne 2) {
+        throw 'Baseline capture report is incomplete or does not match the requested baseline'
+    }
 
     Invoke-Json POST "$sourceUrl/api/v1/transactions/transfer" `
         @{targetWalletNumber=$bobWallet.data.walletNumber; amount=100; description='C12 transfer'} $aliceToken `
