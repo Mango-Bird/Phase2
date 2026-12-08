@@ -15,8 +15,12 @@ $composeFile = Join-Path $PSScriptRoot 'compose.yml'
 $snapshotSql = Join-Path $PSScriptRoot 'snapshot.sql'
 $evidenceFile = Join-Path $repoRoot $EvidencePath
 $sourceSha = (git -C $repoRoot rev-parse HEAD).Trim()
-if (git -C $repoRoot status --porcelain) {
-    throw 'Operational verification requires a clean committed worktree.'
+$statusEntries = @(git -C $repoRoot status --porcelain | Where-Object {
+    $path = $_.Substring(3).Replace('\\', '/')
+    $path -ne $EvidencePath.Replace('\\', '/')
+})
+if ($statusEntries.Count -gt 0) {
+    throw "Operational verification requires committed source; unexpected changes: $statusEntries"
 }
 
 $env:C12_SOURCE_SHA = $sourceSha
