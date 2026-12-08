@@ -9,6 +9,9 @@ C12-B is **PROPOSED / READY FOR A REVIEW**, not ACCEPTED. Start with:
 - Release/rollback checklist: `runbooks/c12-b-release-rollback-checklist.md`
 - Human/machine evidence: `evidence/c12-b-operations-handoff-r1.md` and
   `evidence/c12-b-operational-verification-r1.json`
+- PR #20 review fixes: `evidence/c12-b-review-fixes-r1.md`, failed attempt
+  `evidence/c12-b-operational-verification-r2.json`, and final PASS
+  `evidence/c12-b-operational-verification-r3.json`
 - Reproducible isolated harness: `../../operations/c12/README.md`
 
 Verified: clean deployment, strict migrations, business-flow seed, worker recovery, consistent

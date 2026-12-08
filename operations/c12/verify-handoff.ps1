@@ -1,6 +1,6 @@
 param(
     [string]$Project = 'c12b-handoff',
-    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r3.json',
+    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r4.json',
     [switch]$KeepResources
 )
 
@@ -102,8 +102,14 @@ function Login([string]$BaseUrl, [string]$Username, [string]$Password) {
 }
 
 function Get-DatabaseJson([string]$Service, [string]$Database, [string]$Sql) {
-    $output = $Sql | & docker compose -p $Project -f $composeFile exec -T $Service sh -c `
-        'exec mysql -uc12app -p"$MYSQL_PASSWORD" -N -B "$MYSQL_DATABASE"'
+    $output = $Sql | & docker compose -p $Project -f $composeFile exec -T $Service sh -c @'
+set -eu
+umask 077
+cfg="$(mktemp)"
+trap 'rm -f "$cfg"' EXIT
+printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
+mysql --defaults-extra-file="$cfg" -N -B "$MYSQL_DATABASE"
+'@
     if ($LASTEXITCODE -ne 0) { throw "MySQL query failed on $Service/$Database" }
     $line = @($output | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })[-1]
     return $line | ConvertFrom-Json
@@ -114,8 +120,14 @@ function Get-Snapshot([string]$Service, [string]$Database) {
 }
 
 function Get-Scalar([string]$Service, [string]$Database, [string]$Sql) {
-    $output = $Sql | & docker compose -p $Project -f $composeFile exec -T $Service sh -c `
-        'exec mysql -uc12app -p"$MYSQL_PASSWORD" -N -B "$MYSQL_DATABASE"'
+    $output = $Sql | & docker compose -p $Project -f $composeFile exec -T $Service sh -c @'
+set -eu
+umask 077
+cfg="$(mktemp)"
+trap 'rm -f "$cfg"' EXIT
+printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
+mysql --defaults-extra-file="$cfg" -N -B "$MYSQL_DATABASE"
+'@
     if ($LASTEXITCODE -ne 0) { throw "MySQL scalar query failed on $Service/$Database" }
     return [long](@($output)[-1])
 }
@@ -331,8 +343,14 @@ try {
 
     'UPDATE wallets SET balance=balance+7 WHERE id=(SELECT wallet_id FROM reconciliation_openings WHERE baseline_id=' +
         "'$baselineId' ORDER BY wallet_id LIMIT 1);" | `
-        & docker compose -p $Project -f $composeFile exec -T restored-db sh -c `
-            'exec mysql -uc12app -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+        & docker compose -p $Project -f $composeFile exec -T restored-db sh -c @'
+set -eu
+umask 077
+cfg="$(mktemp)"
+trap 'rm -f "$cfg"' EXIT
+printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
+mysql --defaults-extra-file="$cfg" "$MYSQL_DATABASE"
+'@
     if ($LASTEXITCODE -ne 0) { throw 'Test-only discrepancy seed failed' }
     $discrepancy = Invoke-Reconciliation 'restored-app' 'run' $baselineId
     if ($discrepancy.status -ne 'COMPLETED' -or $discrepancy.findingCount -lt 1) {
