@@ -12,8 +12,12 @@ ingress.
 - Copy `.env.example` to `.env`. Generate a unique JWT HMAC secret with at least 32 random bytes
   (the example requires at least 64 hex characters). Replace all database passwords. Never use a
   dev/test JWT secret in production.
-- Keep `MANAGEMENT_SERVER_ADDRESS=127.0.0.1` unless an authenticated private monitoring network is
-  approved. Root Compose binds MySQL, HTTP and management host ports to loopback.
+- Direct host execution uses `MANAGEMENT_SERVER_ADDRESS=127.0.0.1`. Root Docker Compose deliberately
+  overrides it to `0.0.0.0` **inside the app container**, because a listener bound to container
+  loopback is unreachable through Docker port publishing. The host mapping remains
+  `127.0.0.1:${MANAGEMENT_HOST_PORT}:9091`; never change its host IP to `0.0.0.0`/`::` or route it
+  through public ingress. Other containers on the same private Compose network can reach port 9091,
+  so network membership is also an access boundary.
 
 ```powershell
 Copy-Item .env.example .env
@@ -65,23 +69,52 @@ then enable the approved worker topology.
 
 ## 3. Backup and restore
 
-Use a restricted backup account and a protected destination. The verified logical pattern is:
+Use a restricted backup account and a protected destination. The commands below are for the **root
+deployment Compose topology** (`docker-compose.yml`, services `mysql`/`app`), run from repository
+root. They are different from the isolated test topology in `operations/c12/compose.yml`
+(`source-db`/`restored-db`). The deployment must already have been started with an approved project
+name and protected `.env`; `MYSQL_DATABASE`, `MYSQL_USER` and `MYSQL_PASSWORD` in that environment
+identify the configured database and non-interactive client credential.
 
 ```powershell
-docker compose exec -T source-db mysqldump -uroot -p --single-transaction `
-  --routines --triggers --set-gtid-purged=OFF digitalwallet_source > backup.sql
-Get-FileHash backup.sql -Algorithm SHA256
-Get-Item backup.sql | Select-Object Length
+# Working directory: repository root. The destination must be outside Git on protected storage.
+$compose = (Resolve-Path .\docker-compose.yml).Path
+$project = 'phase2-prod' # exact project name used by the deployment
+$backup = 'D:\protected-backups\phase2-before-rollout.sql'
+
+# The script refuses to overwrite an existing file. It creates a mode-600 MySQL option file only
+# inside the DB container, runs mysqldump --result-file, then uses docker cp without text decoding.
+$info = .\operations\c12\backup-compose-mysql.ps1 `
+  -ComposeFile $compose -Project $project -Service mysql -OutputPath $backup `
+  -EnvironmentFile (Resolve-Path .\.env).Path
+if (-not (Test-Path -LiteralPath $backup)) { throw 'Backup failed' }
+Get-FileHash -LiteralPath $backup -Algorithm SHA256
+Get-Item -LiteralPath $backup | Select-Object Length
+
+# Restore only to an isolated project/database using a separate protected environment file.
+$restoreEnv = 'D:\protected-secrets\phase2-restore.env'
+$env:COMPOSE_ENV_FILE = $restoreEnv
+docker compose --env-file $restoreEnv -p phase2-restore -f $compose up -d --wait mysql
+if ($LASTEXITCODE -ne 0) { throw 'Restore MySQL did not become healthy' }
+.\operations\c12\restore-compose-mysql.ps1 `
+  -ComposeFile $compose -Project phase2-restore -Service mysql `
+  -BackupPath $backup -ExpectedSha256 $info.Sha256 -EnvironmentFile $restoreEnv
+docker compose --env-file $restoreEnv -p phase2-restore -f $compose up -d --wait app
 ```
 
-Pass the password through a protected client config/secret mechanism in a real deployment; the
-harness injects a random isolated test password and redacts it. Restore only into a new database or
-container, validate checksum before import, wait for MySQL health, import, start the exact candidate,
-and require Flyway/Hibernate validation. Compare `operations/c12/snapshot.sql` before/after, then
-check login, wallet balances, history, notification inbox, outbox, reconciliation rows and replay the
-same idempotency key. Transaction count and money must not change. Run healthy reconciliation.
-Delete local dump securely according to retention policy; never commit it. Observed fixture size and
-times are evidence, not production RPO/RTO.
+The helper keeps all required flags: `--single-transaction --routines --triggers --events --hex-blob
+--no-tablespaces`. It never passes a password on the host command line, never uses an interactive
+prompt and never sends dump bytes through PowerShell redirection/`Get-Content`/`Set-Content`.
+It verifies native exit codes, non-empty output, absence of a UTF-16 BOM and SHA-256 before promoting
+the partial file. Restore rechecks SHA-256, copies raw bytes into the target container and imports
+there. A failed new dump cannot overwrite an existing valid backup.
+
+After target startup require Flyway/Hibernate validation, liveness/readiness and application smoke.
+Compare `operations/c12/snapshot.sql` before/after, then check login, wallet balances, history,
+notification inbox, outbox, reconciliation rows and exact idempotency replay. Transaction count and
+money must not change. Run healthy reconciliation. Stop and remove only the isolated restore project
+after evidence is retained; delete local dump according to approved retention, never commit it.
+Observed fixture size and times are evidence, not production RPO/RTO.
 
 ## 4. Worker recovery and DEAD events
 

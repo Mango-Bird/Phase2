@@ -4,7 +4,7 @@ services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
-    env_file: .env
+    env_file: ${COMPOSE_ENV_FILE:-.env}
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -27,7 +27,7 @@ services:
       context: ./digitalwallet-system
       dockerfile: Dockerfile
     restart: unless-stopped
-    env_file: .env
+    env_file: ${COMPOSE_ENV_FILE:-.env}
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}

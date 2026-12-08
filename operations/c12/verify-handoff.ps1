@@ -1,11 +1,12 @@
 param(
     [string]$Project = 'c12b-handoff',
-    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r1.json',
+    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r2.json',
     [switch]$KeepResources
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'VerificationSupport.ps1')
 if ($Project -notmatch '^c12b-[a-z0-9-]+$') {
     throw 'Project must start with c12b- and contain only lowercase letters, digits, or hyphens.'
 }
@@ -13,20 +14,22 @@ if ($Project -notmatch '^c12b-[a-z0-9-]+$') {
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $composeFile = Join-Path $PSScriptRoot 'compose.yml'
 $snapshotSql = Join-Path $PSScriptRoot 'snapshot.sql'
-$evidenceFile = Join-Path $repoRoot $EvidencePath
+$backupScript = Join-Path $PSScriptRoot 'backup-compose-mysql.ps1'
+$restoreScript = Join-Path $PSScriptRoot 'restore-compose-mysql.ps1'
+$rootComposeVerificationScript = Join-Path $PSScriptRoot 'verify-root-compose.ps1'
+$resolvedEvidence = Resolve-C12EvidencePath $repoRoot $EvidencePath
+$evidenceFile = $resolvedEvidence.FullPath
+$normalizedEvidencePath = $resolvedEvidence.RepositoryRelativePath
 $sourceSha = (git -C $repoRoot rev-parse HEAD).Trim()
-$statusEntries = @(git -C $repoRoot status --porcelain | Where-Object {
-    $path = $_.Substring(3).Replace('\\', '/')
-    $path -ne $EvidencePath.Replace('\\', '/')
-})
+$statusEntries = Get-C12UnexpectedStatusEntries @(git -C $repoRoot status --porcelain) $normalizedEvidencePath
 if ($statusEntries.Count -gt 0) {
     throw "Operational verification requires committed source; unexpected changes: $statusEntries"
 }
 
 $env:C12_SOURCE_SHA = $sourceSha
-$env:C12_MYSQL_ROOT_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
-$env:C12_MYSQL_APP_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
-$env:C12_JWT_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(48)).ToLowerInvariant()
+$env:C12_MYSQL_ROOT_PASSWORD = New-C12SecureHex 24
+$env:C12_MYSQL_APP_PASSWORD = New-C12SecureHex 24
+$env:C12_JWT_SECRET = New-C12SecureHex 48
 $env:C12_SOURCE_APP_PORT = '18120'
 $env:C12_SOURCE_MANAGEMENT_PORT = '19120'
 $env:C12_RESTORED_APP_PORT = '18121'
@@ -38,6 +41,8 @@ $sourceManagement = "http://127.0.0.1:$($env:C12_SOURCE_MANAGEMENT_PORT)"
 $restoredUrl = "http://127.0.0.1:$($env:C12_RESTORED_APP_PORT)"
 $restoredManagement = "http://127.0.0.1:$($env:C12_RESTORED_MANAGEMENT_PORT)"
 $backupPath = Join-Path ([IO.Path]::GetTempPath()) "c12-b-$([guid]::NewGuid().ToString('N')).sql"
+$invalidBackupPath = "$backupPath.invalid"
+$invalidRestorePath = "$backupPath.invalid-restore"
 $startedAt = (Get-Date).ToUniversalTime()
 $result = [ordered]@{
     ticket = 'C12-B'
@@ -48,6 +53,9 @@ $result = [ordered]@{
         mysqlImage = 'mysql:8.4'
         applicationImage = "phase2-c12-app:$sourceSha"
         topology = 'isolated source and restore MySQL volumes; loopback-only HTTP/management ports'
+        powerShellVersion = $PSVersionTable.PSVersion.ToString()
+        powerShellEdition = $PSVersionTable.PSEdition
+        dotNetRuntime = [Environment]::Version.ToString()
     }
     checks = [ordered]@{}
     failures = [Collections.Generic.List[string]]::new()
@@ -62,14 +70,16 @@ function Invoke-Compose([string[]]$Arguments, [switch]$AllowFailure) {
 
 function Wait-Http([string]$Url, [int]$TimeoutSeconds = 180) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $lastFailure = 'no response'
     do {
         try {
-            $response = Invoke-WebRequest -Uri $Url -TimeoutSec 5 -SkipHttpErrorCheck
+            $response = Invoke-C12HttpRequest -Uri $Url -TimeoutSec 5
             if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) { return $response }
-        } catch {}
+            $lastFailure = "HTTP $($response.StatusCode)"
+        } catch { $lastFailure = $_.Exception.Message }
         Start-Sleep -Seconds 2
     } while ((Get-Date) -lt $deadline)
-    throw "Timed out waiting for $Url"
+    throw "Timed out waiting for ${Url}: $lastFailure"
 }
 
 function Invoke-Json([string]$Method, [string]$Url, [object]$Body, [string]$Token = '',
@@ -77,12 +87,9 @@ function Invoke-Json([string]$Method, [string]$Url, [object]$Body, [string]$Toke
     $headers = @{'X-Correlation-ID' = [guid]::NewGuid().ToString()}
     if ($Token) { $headers.Authorization = "Bearer $Token" }
     foreach ($entry in $AdditionalHeaders.GetEnumerator()) { $headers[$entry.Key] = $entry.Value }
-    $parameters = @{
-        Method = $Method; Uri = $Url; Headers = $headers; TimeoutSec = 30
-        ContentType = 'application/json'; SkipHttpErrorCheck = $true
-    }
-    if ($null -ne $Body) { $parameters.Body = ($Body | ConvertTo-Json -Depth 8 -Compress) }
-    $response = Invoke-WebRequest @parameters
+    $jsonBody = if ($null -ne $Body) { $Body | ConvertTo-Json -Depth 8 -Compress } else { $null }
+    $response = Invoke-C12HttpRequest -Method $Method -Uri $Url -Headers $headers -Body $jsonBody `
+        -ContentType 'application/json' -TimeoutSec 30
     if ($response.StatusCode -lt 200 -or $response.StatusCode -ge 300) {
         throw "HTTP $($response.StatusCode) for $Method ${Url}: $($response.Content)"
     }
@@ -163,7 +170,9 @@ try {
         bankCode='C12'; bankName='C12 simulated bank'; accountNumber='444455556666'; holderName='C12 Bob'
     } $bobToken).Content | ConvertFrom-Json).data.id
 
-    $topupBody = @{linkedBankAccountId=$aliceBank; amount=1000; description='C12 seed topup'}
+    $unicodeDescription = 'C12 Unicode Đặng'
+    $unicodeHex = ([BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($unicodeDescription))).Replace('-', '')
+    $topupBody = @{linkedBankAccountId=$aliceBank; amount=1000; description=$unicodeDescription}
     $topup = Invoke-Json POST "$sourceUrl/api/v1/transactions/topup" $topupBody $aliceToken `
         @{'Idempotency-Key'='c12-alice-topup-1'}
     Invoke-Json POST "$sourceUrl/api/v1/transactions/topup" `
@@ -217,34 +226,66 @@ try {
     }
 
     $aliceToken = Login $sourceUrl 'c12alice' $password
-    if ((Invoke-WebRequest -Uri "$sourceManagement/actuator/health/liveness" -SkipHttpErrorCheck).StatusCode -ne 200) {
+    if ((Invoke-C12HttpRequest -Uri "$sourceManagement/actuator/health/liveness").StatusCode -ne 200) {
         throw 'Source liveness failed'
     }
-    if ((Invoke-WebRequest -Uri "$sourceManagement/actuator/health/readiness" -SkipHttpErrorCheck).StatusCode -ne 200) {
+    if ((Invoke-C12HttpRequest -Uri "$sourceManagement/actuator/health/readiness").StatusCode -ne 200) {
         throw 'Source readiness failed'
     }
-    $metrics = Invoke-WebRequest -Uri "$sourceManagement/actuator/prometheus" `
-        -Headers @{Authorization="Bearer $aliceToken"} -SkipHttpErrorCheck
+    $unauthenticatedMetrics = Invoke-C12HttpRequest -Uri "$sourceManagement/actuator/prometheus"
+    if ($unauthenticatedMetrics.StatusCode -ne 401 -and $unauthenticatedMetrics.StatusCode -ne 403) {
+        throw "Unauthenticated Prometheus returned unexpected HTTP $($unauthenticatedMetrics.StatusCode)"
+    }
+    $metrics = Invoke-C12HttpRequest -Uri "$sourceManagement/actuator/prometheus" `
+        -Headers @{Authorization="Bearer $aliceToken"}
     if ($metrics.StatusCode -ne 200 -or $metrics.Content -notmatch 'digitalwallet_outbox_events') {
         throw 'Authenticated Prometheus smoke failed'
     }
-    $result.checks.monitoring = 'PASS'
+    $managementPort = (& docker compose -p $Project -f $composeFile port source-app 9091).Trim()
+    $managementAddress = (& docker compose -p $Project -f $composeFile exec -T source-app printenv MANAGEMENT_SERVER_ADDRESS).Trim()
+    if ($LASTEXITCODE -ne 0 -or $managementAddress -ne '0.0.0.0' -or
+            $managementPort -notmatch '^127\.0\.0\.1:' -or $managementPort -match '^(0\.0\.0\.0|\[::\]):') {
+        throw "Unsafe or ineffective management binding: address=$managementAddress port=$managementPort"
+    }
+    $result.checks.monitoring = [ordered]@{
+        status='PASS'; unauthenticatedPrometheusStatus=$unauthenticatedMetrics.StatusCode
+        containerAddress=$managementAddress; hostBinding=$managementPort
+    }
 
     Invoke-Compose @('stop','source-app') | Out-Null
     $backupWatch = [Diagnostics.Stopwatch]::StartNew()
-    & docker compose -p $Project -f $composeFile exec -T source-db sh -c `
-        'exec mysqldump -uc12app -p"$MYSQL_PASSWORD" --single-transaction --routines --triggers --events --hex-blob --no-tablespaces "$MYSQL_DATABASE"' `
-        > $backupPath
-    if ($LASTEXITCODE -ne 0) { throw 'mysqldump failed' }
+    $dumpFailureRejected = $false
+    try {
+        & $backupScript -ComposeFile $composeFile -Project $Project -Service source-db `
+            -Database 'c12_database_that_does_not_exist' -OutputPath $invalidBackupPath | Out-Null
+    } catch { $dumpFailureRejected = $true }
+    if (-not $dumpFailureRejected -or (Test-Path -LiteralPath $invalidBackupPath)) {
+        throw 'Failed mysqldump was not rejected atomically'
+    }
+    $backupInfo = & $backupScript -ComposeFile $composeFile -Project $Project -Service source-db `
+        -Database 'digitalwallet_source' -OutputPath $backupPath
     $backupWatch.Stop()
-    $backupBytes = (Get-Item -LiteralPath $backupPath).Length
-    $backupSha = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $backupBytes = $backupInfo.Bytes
+    $backupSha = $backupInfo.Sha256
 
     $restoreWatch = [Diagnostics.Stopwatch]::StartNew()
     Invoke-Compose @('up','-d','--wait','restored-db') | Out-Null
-    Get-Content -LiteralPath $backupPath -Raw | & docker compose -p $Project -f $composeFile exec -T restored-db sh -c `
-        'exec mysql -uc12app -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
-    if ($LASTEXITCODE -ne 0) { throw 'Restore import failed' }
+    $checksumFailureRejected = $false
+    try {
+        & $restoreScript -ComposeFile $composeFile -Project $Project -Service restored-db `
+            -Database 'digitalwallet_restored' -BackupPath $backupPath -ExpectedSha256 ('0' * 64) | Out-Null
+    } catch { $checksumFailureRejected = $true }
+    if (-not $checksumFailureRejected) { throw 'Restore accepted a checksum mismatch' }
+    [IO.File]::WriteAllBytes($invalidRestorePath, [Text.Encoding]::ASCII.GetBytes('THIS IS NOT VALID SQL;'))
+    $invalidRestoreSha = Get-C12FileSha256 $invalidRestorePath
+    $restoreFailureRejected = $false
+    try {
+        & $restoreScript -ComposeFile $composeFile -Project $Project -Service restored-db `
+            -Database 'digitalwallet_restored' -BackupPath $invalidRestorePath -ExpectedSha256 $invalidRestoreSha | Out-Null
+    } catch { $restoreFailureRejected = $true }
+    if (-not $restoreFailureRejected) { throw 'Invalid SQL restore was not rejected' }
+    & $restoreScript -ComposeFile $composeFile -Project $Project -Service restored-db `
+        -Database 'digitalwallet_restored' -BackupPath $backupPath -ExpectedSha256 $backupSha | Out-Null
     Invoke-Compose @('up','-d','restored-app') | Out-Null
     Wait-Http "$restoredUrl/v3/api-docs" | Out-Null
     $restoreWatch.Stop()
@@ -258,6 +299,11 @@ try {
             throw "Snapshot mismatch after restore: $property"
         }
     }
+    $restoredUnicode = Get-Scalar 'restored-db' 'digitalwallet_restored' `
+        "SELECT COUNT(*) FROM transactions WHERE HEX(description)='$unicodeHex';"
+    if ($restoredUnicode -lt 1) { throw 'Unicode transaction data was not preserved after restore' }
+    $blobColumns = Get-Scalar 'restored-db' 'digitalwallet_restored' `
+        "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND data_type IN ('tinyblob','blob','mediumblob','longblob','binary','varbinary');"
 
     $restoredAliceToken = Login $restoredUrl 'c12alice' $password
     $beforeReplayTransactions = Get-Scalar 'restored-db' 'digitalwallet_restored' 'SELECT COUNT(*) FROM transactions;'
@@ -284,11 +330,20 @@ try {
         throw 'Reconciliation did not detect the test-only discrepancy'
     }
 
+    $rootVerificationOutput = & $rootComposeVerificationScript -ProjectPrefix "$Project-root"
+    $rootVerificationJson = @($rootVerificationOutput | ForEach-Object { "$_" } |
+        Where-Object { $_ -match '^\{.*\}$' })[-1]
+    $rootVerification = $rootVerificationJson | ConvertFrom-Json
+    if ($rootVerification.status -ne 'PASS') { throw 'Root Compose verification did not pass' }
+
     $result.checks.migrationValidation = [ordered]@{status='PASS'; versions=$restoredSnapshot.flywayVersions}
     $result.checks.backupRestore = [ordered]@{
-        status='PASS'; bytes=$backupBytes; sha256=$backupSha
+        status='PASS'; bytes=$backupBytes; sha256=$backupSha; utf16Bom=$false
         backupDurationMilliseconds=$backupWatch.ElapsedMilliseconds
         restoreAndStartupDurationMilliseconds=$restoreWatch.ElapsedMilliseconds
+        dumpFailureRejected=$dumpFailureRejected; checksumFailureRejected=$checksumFailureRejected
+        restoreFailureRejected=$restoreFailureRejected; unicodeRowsPreserved=$restoredUnicode
+        binaryColumnCoverage=$(if ($blobColumns -eq 0) {'NOT_APPLICABLE_NO_BINARY_COLUMNS'} else {"PRESENT_$blobColumns"})
     }
     $result.checks.dataPreservation = [ordered]@{status='PASS'; before=$sourceSnapshot; after=$restoredSnapshot}
     $result.checks.postRestoreSmoke = 'PASS'
@@ -297,6 +352,7 @@ try {
         healthyStatus=$restoredHealthy.status; healthyFindings=$restoredHealthy.findingCount
         discrepancyStatus=$discrepancy.status; discrepancyFindings=$discrepancy.findingCount
     }
+    $result.checks.rootCompose = $rootVerification
     $result.checks.deadReplay = [ordered]@{
         status='VERIFIED_BY_C07_INTEGRATION_GATE'
         limitation='No approved production CLI/HTTP adapter exists; direct SQL replay is forbidden.'
@@ -315,5 +371,7 @@ finally {
     $result | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $evidenceFile -Encoding utf8
     if (-not $KeepResources) { Invoke-Compose @('down','--volumes','--remove-orphans') -AllowFailure | Out-Null }
     if (Test-Path -LiteralPath $backupPath) { Remove-Item -LiteralPath $backupPath -Force }
+    if (Test-Path -LiteralPath $invalidBackupPath) { Remove-Item -LiteralPath $invalidBackupPath -Force }
+    if (Test-Path -LiteralPath $invalidRestorePath) { Remove-Item -LiteralPath $invalidRestorePath -Force }
     Remove-Item Env:C12_MYSQL_ROOT_PASSWORD,Env:C12_MYSQL_APP_PASSWORD,Env:C12_JWT_SECRET -ErrorAction SilentlyContinue
 }
