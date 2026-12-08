@@ -21,7 +21,7 @@ $resolvedEvidence = Resolve-C12EvidencePath $repoRoot $EvidencePath
 $evidenceFile = $resolvedEvidence.FullPath
 $normalizedEvidencePath = $resolvedEvidence.RepositoryRelativePath
 $sourceSha = (git -C $repoRoot rev-parse HEAD).Trim()
-$statusEntries = Get-C12UnexpectedStatusEntries @(git -C $repoRoot status --porcelain) $normalizedEvidencePath
+$statusEntries = @(Get-C12UnexpectedStatusEntries @(git -C $repoRoot status --porcelain) $normalizedEvidencePath)
 if ($statusEntries.Count -gt 0) {
     throw "Operational verification requires committed source; unexpected changes: $statusEntries"
 }
