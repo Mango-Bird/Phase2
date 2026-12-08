@@ -240,11 +240,11 @@ try {
     $backupBytes = (Get-Item -LiteralPath $backupPath).Length
     $backupSha = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256).Hash.ToLowerInvariant()
 
-    Invoke-Compose @('up','-d','restored-db') | Out-Null
+    $restoreWatch = [Diagnostics.Stopwatch]::StartNew()
+    Invoke-Compose @('up','-d','--wait','restored-db') | Out-Null
     Get-Content -LiteralPath $backupPath -Raw | & docker compose -p $Project -f $composeFile exec -T restored-db sh -c `
         'exec mysql -uc12app -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
     if ($LASTEXITCODE -ne 0) { throw 'Restore import failed' }
-    $restoreWatch = [Diagnostics.Stopwatch]::StartNew()
     Invoke-Compose @('up','-d','restored-app') | Out-Null
     Wait-Http "$restoredUrl/v3/api-docs" | Out-Null
     $restoreWatch.Stop()
