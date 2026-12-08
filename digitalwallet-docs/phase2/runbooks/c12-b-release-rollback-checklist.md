@@ -39,4 +39,3 @@ NO-GO while `C11-PERF-01` is open.
 A must decide contract acceptance, QA08 disposition, final release SHA, production backup/restore
 owner, production replay adapter limitation, rollout window and rollback authority. C12-B evidence
 only proves the isolated verification described in the evidence files.
-

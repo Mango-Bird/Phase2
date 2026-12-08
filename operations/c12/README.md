@@ -18,4 +18,3 @@ duration và aggregate counts. Muốn giữ một dump cho vận hành phải d�
 không thêm dump vào repository.
 
 `snapshot.sql` chỉ đọc aggregate counts/sums và Flyway versions; không xuất PII hoặc credential.
-

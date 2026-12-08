@@ -1,8 +1,11 @@
 # C12-B operational verification evidence r1
 
-Run: `2026-12-08T13:47:45Z`–`13:49:47Z` (Asia/Saigon date 2026-12-08).  
-Base/source at run: `55132039df442328b46f0eaf4b566223bfe0a513`.  
-Docker Server `29.6.1`, MySQL `8.4`, source image `phase2-c12-app:<source SHA>`.  
+Run: `2026-12-08T13:47:45Z`–`13:49:47Z` (Asia/Saigon date 2026-12-08).
+
+Base/source at run: `55132039df442328b46f0eaf4b566223bfe0a513`.
+
+Docker Server `29.6.1`, MySQL `8.4`, source image `phase2-c12-app:<source SHA>`.
+
 Machine record: `c12-b-operational-verification-r1.json`.
 
 Command: `./operations/c12/verify-handoff.ps1`. It used isolated source/restore volumes and loopback
@@ -47,4 +50,3 @@ Repository policy checks on the documentation head:
 These durations are observations for a tiny local fixture, not RPO/RTO guarantees. Earlier failed
 harness attempts exposed and fixed only C12 script issues (baseline-report assertion and restore DB
 readiness); each attempt cleaned its own resources and the final complete run is the evidence above.
-

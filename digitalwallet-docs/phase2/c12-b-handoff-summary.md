@@ -18,4 +18,3 @@ reconciliation healthy/discrepancy cases, management checks and real-MySQL DEAD 
 C12-A remains **NO-GO**: official C11 QA08 is FAIL (`+415.478%` median p95 delta) and
 `C11-PERF-01` is open. A must also decide how to handle the missing production CLI/HTTP adapter for
 authorized DEAD replay. Nothing in this handoff changes benchmark evidence or accepts a contract.
-

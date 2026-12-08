@@ -147,4 +147,3 @@ and drains it; captures/runs reconciliation; checks management endpoints; backs 
 repeats smoke/idempotency/reconciliation. Expected final JSON has `mandatoryPassed=true` and empty
 `failures`. DEAD replay is the separate C07 test above because no production adapter exists. These
 bank operations are simulated and must not be presented as external settlement evidence.
-
