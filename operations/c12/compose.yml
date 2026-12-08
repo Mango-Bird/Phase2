@@ -1,0 +1,81 @@
+services:
+  source-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${C12_MYSQL_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: digitalwallet_source
+      MYSQL_USER: c12app
+      MYSQL_PASSWORD: ${C12_MYSQL_APP_PASSWORD:?required}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - source-data:/var/lib/mysql
+
+  restored-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${C12_MYSQL_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: digitalwallet_restored
+      MYSQL_USER: c12app
+      MYSQL_PASSWORD: ${C12_MYSQL_APP_PASSWORD:?required}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - restored-data:/var/lib/mysql
+
+  source-app:
+    image: phase2-c12-app:${C12_SOURCE_SHA:?required}
+    build:
+      context: ../../digitalwallet-system
+      args:
+        APP_SOURCE_SHA: ${C12_SOURCE_SHA:?required}
+        APP_SOURCE_FINGERPRINT: ${C12_SOURCE_SHA:?required}
+    environment: &app-environment
+      SPRING_DATASOURCE_URL: jdbc:mysql://source-db:3306/digitalwallet_source?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: c12app
+      SPRING_DATASOURCE_PASSWORD: ${C12_MYSQL_APP_PASSWORD:?required}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "false"
+      APP_JWT_SECRET: ${C12_JWT_SECRET:?required}
+      APP_JWT_EXPIRATION_MS: "3600000"
+      DB_MAX_POOL_SIZE: "10"
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_SERVER_PORT: "9091"
+      APP_OUTBOX_WORKER_ENABLED: ${C12_WORKER_ENABLED:-true}
+      APP_OUTBOX_WORKER_CONCURRENCY: "8"
+      APP_OUTBOX_WORKER_POLL_INTERVAL: 50ms
+      APP_OUTBOX_WORKER_IDLE_POLL_INTERVAL: 1s
+      APP_OUTBOX_WORKER_BATCH_SIZE: "100"
+      APP_OUTBOX_WORKER_LEASE: 30s
+      APP_OUTBOX_WORKER_MAX_ATTEMPTS: "5"
+      APP_OUTBOX_WORKER_RETRY_JITTER_MAX: 250ms
+      APP_OUTBOX_WORKER_OWNER: c12-source
+    ports:
+      - "127.0.0.1:${C12_SOURCE_APP_PORT:-18120}:8080"
+      - "127.0.0.1:${C12_SOURCE_MANAGEMENT_PORT:-19120}:9091"
+    depends_on:
+      source-db:
+        condition: service_healthy
+
+  restored-app:
+    image: phase2-c12-app:${C12_SOURCE_SHA:?required}
+    environment:
+      <<: *app-environment
+      SPRING_DATASOURCE_URL: jdbc:mysql://restored-db:3306/digitalwallet_restored?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      APP_OUTBOX_WORKER_OWNER: c12-restored
+    ports:
+      - "127.0.0.1:${C12_RESTORED_APP_PORT:-18121}:8080"
+      - "127.0.0.1:${C12_RESTORED_MANAGEMENT_PORT:-19121}:9091"
+    depends_on:
+      restored-db:
+        condition: service_healthy
+
+volumes:
+  source-data:
+  restored-data:
