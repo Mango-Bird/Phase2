@@ -10,7 +10,7 @@ Docker project `c12b-handoff` do chính nó tạo.
 git status --short
 .\operations\c12\test-verification-support.ps1
 .\operations\c12\verify-handoff.ps1
-Get-Content -Raw digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r2.json |
+Get-Content -Raw digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r3.json |
   ConvertFrom-Json | Select-Object mandatoryPassed,failures
 ```
 

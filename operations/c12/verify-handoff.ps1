@@ -1,6 +1,6 @@
 param(
     [string]$Project = 'c12b-handoff',
-    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r2.json',
+    [string]$EvidencePath = 'digitalwallet-docs/phase2/evidence/c12-b-operational-verification-r3.json',
     [switch]$KeepResources
 )
 
@@ -138,8 +138,17 @@ function Invoke-Reconciliation([string]$Service, [string]$Command, [guid]$Baseli
         "--app.reconciliation.baseline-id=$BaselineId", '--app.reconciliation.batch-size=100')
     if ($Command -eq 'baseline') { $arguments += "--app.reconciliation.writers-drained=$($WritersDrained.ToString().ToLowerInvariant())" }
     if ($Command -eq 'run') { $arguments += '--app.reconciliation.max-findings=1000' }
-    $output = & docker compose -p $Project -f $composeFile @arguments 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "Reconciliation $Command command failed" }
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        # Windows PowerShell 5.1 wraps redirected native stderr as NativeCommandError. Docker writes
+        # normal progress there, so capture it under Continue and decide success by the native code.
+        $ErrorActionPreference = 'Continue'
+        $output = & docker compose -p $Project -f $composeFile @arguments 2>&1
+        $nativeExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($nativeExitCode -ne 0) { throw "Reconciliation $Command command failed (exit=$nativeExitCode)" }
     $jsonLine = @($output | ForEach-Object { "$_" } | Where-Object { $_ -match '^\{.*\}$' })[-1]
     return $jsonLine | ConvertFrom-Json
 }
