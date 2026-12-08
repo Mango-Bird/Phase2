@@ -1,0 +1,20 @@
+{
+  "ticket": "C11-B",
+  "evidenceSourceCommit": "038791a3ca3718c1014242114b71f0e1e037d95b",
+  "integrationBaseCommit": "d715aaca10f7b255a83335e36714fcbb5696f590",
+  "requestedArtifactRetentionDays": 30,
+  "runs": [
+    {"name":"load-run-01","profile":"load","bytes":311731816,"sha256":"0f50a65623411536ba397be2f6094bc7200f2bfe846faa6e793e514523ab28db","mandatoryPassed":true},
+    {"name":"load-run-02","profile":"load","bytes":302219073,"sha256":"359b6e83e8fd7ad1e573ef958789c6ae3c55374fd6953ce37fe80b41cd49a69a","mandatoryPassed":true},
+    {"name":"load-run-03","profile":"load","bytes":180917768,"sha256":"62855b0977eeca2e18adeb74d5c8e79881e4995627c52907d0695647da06cf4e","mandatoryPassed":true},
+    {"name":"hot-wallet-run-01","profile":"hot-wallet","bytes":289476697,"sha256":"13d4c4ceb8030c0e1308d885b0cf7b5010b82a17a7de99b70007c981a1488d55","mandatoryPassed":true}
+  ],
+  "invalidRunsRetained": [{
+    "path": "load-run-03-interrupted-runtime",
+    "status": "INVALID_INTERRUPTED",
+    "officialResult": false,
+    "reason": "The orchestration runtime was replaced while the workload was active; raw evidence is retained and excluded from aggregation."
+  }],
+  "aggregateMandatoryPassed": true,
+  "qa08Passed": false
+}

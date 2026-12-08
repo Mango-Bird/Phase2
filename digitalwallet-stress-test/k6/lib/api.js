@@ -98,19 +98,19 @@ export class ApiClient {
       { requestName: 'linkBank', expected: [201], token, body: payload });
   }
 
-  topUp(token, payload, expected = [200], idempotencyKey = newPaymentKey()) {
+  topUp(token, payload, expected = [200], state, idempotencyKey = newPaymentKey()) {
     return this._request('POST', '/api/v1/transactions/topup',
-      { requestName: 'topUp', expected, token, body: payload, idempotencyKey });
+      { requestName: 'topUp', expected, token, body: payload, state, idempotencyKey });
   }
 
-  transfer(token, payload, expected = [200], idempotencyKey = newPaymentKey()) {
+  transfer(token, payload, expected = [200], state, idempotencyKey = newPaymentKey()) {
     return this._request('POST', '/api/v1/transactions/transfer',
-      { requestName: 'transfer', expected, token, body: payload, idempotencyKey });
+      { requestName: 'transfer', expected, token, body: payload, state, idempotencyKey });
   }
 
-  withdraw(token, payload, expected = [200], idempotencyKey = newPaymentKey()) {
+  withdraw(token, payload, expected = [200], state, idempotencyKey = newPaymentKey()) {
     return this._request('POST', '/api/v1/transactions/withdraw',
-      { requestName: 'withdraw', expected, token, body: payload, idempotencyKey });
+      { requestName: 'withdraw', expected, token, body: payload, state, idempotencyKey });
   }
 
   unlinkBank(token, id) {

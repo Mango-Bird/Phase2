@@ -1,0 +1,8 @@
+{
+  "status": "INVALID_INTERRUPTED",
+  "reason": "Codex exec runtime replacement terminated the parent runner and sampler while the Dockerized k6 process remained orphaned",
+  "rawPreserved": true,
+  "officialResult": false,
+  "observedSamplerStoppedAt": "2026-12-06T14:05:10.0604115Z",
+  "observedRawStoppedAt": "2026-12-06T14:05:12.9780257Z"
+}

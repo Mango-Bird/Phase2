@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-05T23:54:35.811511+00:00",
+  "suite": "qa05-repeat-01",
+  "commandExitCode": 0,
+  "xmlFiles": 1,
+  "totals": {
+    "tests": 1,
+    "passed": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "failedTests": [],
+  "acceptanceOutput": {
+    "sa.uet.digitalwallet_system.platform.outbox.C07OutageRecoveryAcceptanceTest": [
+      "C07_QA05_OUTAGE outage_ms=300025 requests=30000 reads_ok=15000 payments_ok=15000 failures=0 failure_types={} backlog=15000 payment_p95_ms=627 payment_max_ms=3301",
+      "C07_QA05_SCHEDULER implementation=scheduleWithFixedDelay worker_instances=1 scheduler_concurrency=8 initial_delay_ms=0 poll_delay_ms=50 batch_size=100 lease_ms=30000 max_attempts=5 idle_poll_interval_ms=1000 retry_jitter_max_ms=250 hikari_max_pool=10 hikari_min_idle=10 hikari_peak_active=8 mysql_version=8.4.13 java_version=21.0.10 os=Windows 11 os_arch=amd64 processors=12 max_heap_bytes=536870912",
+      "C07_QA05 outage_ms=300025 recovery_workers=8 requests=30000 reads_ok=15000 payments_ok=15000 failures=0 failure_types={} payment_p95_ms=627 payment_max_ms=3301 backlog=15000 drain_ms=92015 throughput_eps=163.02 events=15000 done=15000 pending=0 claimed=0 dead=0 notifications=22500 duplicates=0"
+    ]
+  },
+  "mandatoryPassed": true
+}

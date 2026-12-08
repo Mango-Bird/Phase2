@@ -1,0 +1,377 @@
+{
+  "generatedAt": "2026-12-07T18:16:34.260361+00:00",
+  "profile": "load",
+  "k6ExitCode": 0,
+  "plannedDurationSec": 1920.0,
+  "executor": "ramping-vus",
+  "droppedIterations": null,
+  "droppedIterationsNote": "N/A: ramping-vus is a closed-model executor and does not emit dropped_iterations.",
+  "requests": 175369,
+  "achievedRps": 90.74107283690378,
+  "latencyMs": {
+    "avg": 271.98765131800974,
+    "p50": 15.249611,
+    "p95": 1843.1247504,
+    "p99": 5360.182696000006,
+    "max": 14069.129987
+  },
+  "httpFailedRate": 0.04476845964794234,
+  "unexpectedFailures": 1,
+  "checksFailed": 1,
+  "failuresByRequestAndActual": [
+    {
+      "request": "withdraw",
+      "actual": "409",
+      "count": 1
+    }
+  ],
+  "failureDetails": [
+    {
+      "request": "withdraw",
+      "actual": "409",
+      "detail": "409 | Conflict | Resource is busy; retry with the same key | /api/v1/transactions/withdraw",
+      "count": 1
+    }
+  ],
+  "invariantViolations": 0,
+  "walletReconciliation": {
+    "walletCount": 251,
+    "expectedWalletCount": 251,
+    "coverageComplete": true,
+    "mismatchCount": 0,
+    "actualTotal": 1724661345,
+    "expectedTotal": 1724661345,
+    "negativeBalanceCount": 0
+  },
+  "rawMetrics": {
+    "file": "k6_raw.csv",
+    "bytes": 302219073,
+    "sha256": "359b6e83e8fd7ad1e573ef958789c6ae3c55374fd6953ce37fe80b41cd49a69a",
+    "totalRows": 2108644,
+    "requestOutcomeSamples": 175219,
+    "requestOutcomeFailures": 1,
+    "malformedRows": 0,
+    "invalidWorkloadRows": 0,
+    "summaryCountersConsistent": true,
+    "retention": "Local evidence; upload as PR/CI artifact instead of committing the oversized CSV."
+  },
+  "resources": {
+    "cpu.percent.host": {
+      "min": 0.0,
+      "avg": 30.992340425531914,
+      "max": 67.5,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "disk.read_bytes.host": {
+      "min": 1259340441600.0,
+      "avg": 1262940056153.3276,
+      "max": 1268617892864.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "disk.write_bytes.host": {
+      "min": 360698326016.0,
+      "avg": 398845349360.74896,
+      "max": 440822867968.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.cpu_percent.c11-app-1": {
+      "min": 0.75,
+      "avg": 46.14246808510638,
+      "max": 121.24,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.cpu_percent.c11-mysql": {
+      "min": 1.21,
+      "avg": 51.784340425531916,
+      "max": 161.26,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.memory_used_bytes.c11-app-1": {
+      "min": 428238438.4,
+      "avg": 571233863.0263829,
+      "max": 589614284.8,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.memory_used_bytes.c11-mysql": {
+      "min": 515794534.4,
+      "avg": 638056264.987234,
+      "max": 770179072.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.pids.c11-app-1": {
+      "min": 73.0,
+      "avg": 212.331914893617,
+      "max": 268.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "docker.pids.c11-mysql": {
+      "min": 55.0,
+      "avg": 55.727659574468085,
+      "max": 57.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "mysql.Innodb_row_lock_time.c11-mysql": {
+      "min": 0.0,
+      "avg": 151895.6936170213,
+      "max": 347764.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235,
+      "delta": 347764.0
+    },
+    "mysql.Innodb_row_lock_waits.c11-mysql": {
+      "min": 0.0,
+      "avg": 10059.859574468084,
+      "max": 19813.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235,
+      "delta": 19813.0
+    },
+    "mysql.Queries.c11-mysql": {
+      "min": 2550.0,
+      "avg": 2230710.510638298,
+      "max": 4440645.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235,
+      "delta": 4438095.0
+    },
+    "mysql.Threads_connected.c11-mysql": {
+      "min": 12.0,
+      "avg": 12.02127659574468,
+      "max": 13.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "mysql.Threads_running.c11-mysql": {
+      "min": 2.0,
+      "avg": 6.25531914893617,
+      "max": 12.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "net.recv_bytes.host": {
+      "min": 4647657879.0,
+      "avg": 4951864230.20851,
+      "max": 5139168628.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "net.sent_bytes.host": {
+      "min": 553230456.0,
+      "avg": 558725373.2723404,
+      "max": 564515447.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.digitalwallet_outbox_events.host": {
+      "min": 0.0,
+      "avg": 123.81985815602837,
+      "max": 3265.0,
+      "samples": 705,
+      "nonFiniteSamples": 0,
+      "observedSamples": 705
+    },
+    "prometheus.digitalwallet_outbox_oldest_pending_age_seconds.host": {
+      "min": 0.0,
+      "avg": 6.086064680851064,
+      "max": 74.761,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.digitalwallet_outbox_worker_events_total.host": {
+      "min": 0.0,
+      "avg": 14276.659574468085,
+      "max": 114279.0,
+      "samples": 940,
+      "nonFiniteSamples": 0,
+      "observedSamples": 940
+    },
+    "prometheus.digitalwallet_outbox_worker_last_success_age_seconds.host": {
+      "min": 0.0,
+      "avg": 1.519463829787234,
+      "max": 29.316,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.digitalwallet_outbox_worker_polls_total.host": {
+      "min": 0.0,
+      "avg": 4869.069503546099,
+      "max": 26726.0,
+      "samples": 705,
+      "nonFiniteSamples": 0,
+      "observedSamples": 705
+    },
+    "prometheus.hikaricp_connections_active.host": {
+      "min": 0.0,
+      "avg": 4.706382978723404,
+      "max": 10.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.hikaricp_connections_idle.host": {
+      "min": 0.0,
+      "avg": 5.297872340425532,
+      "max": 10.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.hikaricp_connections_max.host": {
+      "min": 10.0,
+      "avg": 10.0,
+      "max": 10.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.hikaricp_connections_pending.host": {
+      "min": 0.0,
+      "avg": 22.04255319148936,
+      "max": 187.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.hikaricp_connections_timeout_total.host": {
+      "min": 0.0,
+      "avg": 0.0,
+      "max": 0.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "prometheus.http_server_requests_seconds_count.host": {
+      "min": 1.0,
+      "avg": 7964.1874761359295,
+      "max": 49236.0,
+      "samples": 2619,
+      "nonFiniteSamples": 0,
+      "observedSamples": 2619
+    },
+    "prometheus.http_server_requests_seconds_sum.host": {
+      "min": 0.015632917,
+      "avg": 1476.3438671521455,
+      "max": 15641.501643154,
+      "samples": 2619,
+      "nonFiniteSamples": 0,
+      "observedSamples": 2619
+    },
+    "ram.available_bytes.host": {
+      "min": 430600192.0,
+      "avg": 793200910.1617022,
+      "max": 1098436608.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "ram.percent.host": {
+      "min": 91.3,
+      "avg": 93.69404255319148,
+      "max": 96.6,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    },
+    "ram.used_bytes.host": {
+      "min": 11480141824.0,
+      "avg": 11785377521.838299,
+      "max": 12147978240.0,
+      "samples": 235,
+      "nonFiniteSamples": 0,
+      "observedSamples": 235
+    }
+  },
+  "appLogCounts": {
+    "deadlocks": 0,
+    "errors": 0,
+    "warnings": 958
+  },
+  "gate": {
+    "financial": {
+      "allWalletsReconciled": true,
+      "noNegativeBalances": true,
+      "noClientObservedInvariantViolations": true
+    },
+    "completeness": {
+      "requiredMetricsPresent": true,
+      "reconciliationHasData": true,
+      "expectedWalletCoverage": true,
+      "rawMetricsPresent": true,
+      "evidenceComplete": true
+    },
+    "mandatoryPassed": true,
+    "performanceErrorsAreInformational": true,
+    "sharedC00Passed": true,
+    "phase2Passed": true,
+    "harnessPassed": true
+  },
+  "completenessErrors": [],
+  "phase2Verification": {
+    "values": {
+      "walletFailureCount": 0,
+      "negativeBalanceCount": 0,
+      "transactionCount": 114279,
+      "eventCount": 114279,
+      "missingEventCount": 0,
+      "orphanEventCount": 0,
+      "pendingCount": 0,
+      "claimedCount": 0,
+      "doneCount": 114279,
+      "deadCount": 0,
+      "inboxCount": 163515,
+      "duplicateInboxCount": 0
+    },
+    "reconciliation": {
+      "runId": "1e78b6c5-c04a-4186-9765-32af43eee363",
+      "baselineId": "d8efdb8b-e350-43a0-be1c-9d02cbedf6e0",
+      "cutoffTransactionId": 114280,
+      "status": "COMPLETED",
+      "walletsScanned": 251,
+      "matchedCount": 251,
+      "findingCount": 0,
+      "insufficientCount": 0,
+      "startedAt": "2026-12-06T02:10:36.477121304Z",
+      "completedAt": "2026-12-06T02:10:36.742598936Z",
+      "errorCode": null,
+      "findings": []
+    },
+    "checks": {
+      "walletLedgerMatches": true,
+      "noNegativeBalances": true,
+      "oneOutboxEventPerTransaction": true,
+      "outboxDrainedWithoutDead": true,
+      "noDuplicateInboxDelivery": true,
+      "c10CompletedWithoutFindings": true
+    },
+    "mandatoryPassed": true,
+    "errors": []
+  },
+  "harnessEvidence": null
+}

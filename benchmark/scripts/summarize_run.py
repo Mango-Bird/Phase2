@@ -233,6 +233,8 @@ def validate_raw_consistency(raw, metrics):
 
 def resource_summary(run_dir):
     values_by_key = defaultdict(list)
+    non_finite_by_key = Counter()
+    observed_by_key = Counter()
     path = os.path.join(run_dir, 'sampler.csv')
     if os.path.exists(path):
         with open(path, newline='', encoding='utf-8') as file:
@@ -240,19 +242,28 @@ def resource_summary(run_dir):
                 try:
                     labels = json.loads(row.get('labels') or '{}')
                     key = (row['category'], row['metric'], labels.get('container', 'host'))
-                    values_by_key[key].append(float(row['value']))
+                    value = float(row['value'])
+                    observed_by_key[key] += 1
+                    if math.isfinite(value):
+                        values_by_key[key].append(value)
+                    else:
+                        non_finite_by_key[key] += 1
                 except (ValueError, json.JSONDecodeError, KeyError):
                     continue
     summary = {}
-    for (category, name, subject), values in values_by_key.items():
-        if not values:
-            continue
+    for category, name, subject in sorted(observed_by_key):
+        key = (category, name, subject)
+        values = values_by_key[key]
         item = {
-            'min': min(values), 'avg': sum(values) / len(values),
-            'max': max(values), 'samples': len(values),
+            'min': min(values) if values else None,
+            'avg': (sum(values) / len(values)) if values else None,
+            'max': max(values) if values else None,
+            'samples': len(values),
+            'nonFiniteSamples': non_finite_by_key[key],
+            'observedSamples': observed_by_key[key],
         }
         if category == 'mysql' and name in (
-                'Queries', 'Innodb_row_lock_waits', 'Innodb_row_lock_time'):
+                'Queries', 'Innodb_row_lock_waits', 'Innodb_row_lock_time') and values:
             item['delta'] = values[-1] - values[0]
         summary[f'{category}.{name}.{subject}'] = item
     return summary
@@ -276,6 +287,8 @@ def main(argv=None):
     parser.add_argument('--k6-exit', type=int, required=True)
     parser.add_argument('--profile', choices=('smoke', 'load', 'hot-wallet'), required=True)
     parser.add_argument('--repo-root')
+    parser.add_argument('--additional-wallets', type=int, default=0,
+                        help='explicit harness-owned wallets, for example the C11 monitoring identity')
     args = parser.parse_args(argv)
 
     run_dir = os.path.abspath(args.run_dir)
@@ -283,7 +296,9 @@ def main(argv=None):
         os.path.dirname(__file__), '..', '..'))
     errors = []
     try:
-        expected_wallets = expected_wallet_count(args.profile, repo_root)
+        if args.additional_wallets < 0:
+            raise ValueError('additional-wallets must be non-negative')
+        expected_wallets = expected_wallet_count(args.profile, repo_root) + args.additional_wallets
     except (OSError, ValueError, json.JSONDecodeError) as error:
         expected_wallets = None
         errors.append(f'cannot determine expected wallet coverage: {error}')
@@ -404,7 +419,7 @@ def main(argv=None):
     }
     os.makedirs(run_dir, exist_ok=True)
     with open(os.path.join(run_dir, 'run-summary.json'), 'w', encoding='utf-8') as file:
-        json.dump(result, file, ensure_ascii=False, indent=2)
+        json.dump(result, file, ensure_ascii=False, indent=2, allow_nan=False)
         file.write('\n')
     return 0 if mandatory_gate_passed else 2
 

@@ -1,0 +1,84 @@
+services:
+  mysql:
+    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    container_name: c11-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${C11_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: digitalwallet_db
+      MYSQL_USER: c11app
+      MYSQL_PASSWORD: ${C11_MYSQL_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:13307:3306"
+    volumes:
+      - c11-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${C11_MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app1:
+    image: phase2-c11-app:${C11_IMAGE_TAG}
+    build:
+      context: ../../digitalwallet-system
+      dockerfile: Dockerfile
+      args:
+        APP_SOURCE_SHA: ${C11_SOURCE_SHA}
+        APP_SOURCE_FINGERPRINT: ${C11_SOURCE_FINGERPRINT}
+    container_name: c11-app-1
+    environment: &app_environment
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/digitalwallet_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: c11app
+      SPRING_DATASOURCE_PASSWORD: ${C11_MYSQL_APP_PASSWORD}
+      APP_JWT_SECRET: ${C11_JWT_SECRET}
+      APP_JWT_EXPIRATION_MS: "86400000"
+      DB_MAX_POOL_SIZE: "10"
+      MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_SERVER_PORT: "9091"
+      APP_OUTBOX_WORKER_ENABLED: "true"
+      APP_OUTBOX_WORKER_CONCURRENCY: "8"
+      APP_OUTBOX_WORKER_POLL_INTERVAL: "50ms"
+      APP_OUTBOX_WORKER_IDLE_POLL_INTERVAL: "1s"
+      APP_OUTBOX_WORKER_BATCH_SIZE: "100"
+      APP_OUTBOX_WORKER_LEASE: "30s"
+      APP_OUTBOX_WORKER_MAX_ATTEMPTS: "5"
+      APP_OUTBOX_WORKER_RETRY_JITTER_MAX: "250ms"
+      APP_OUTBOX_WORKER_OWNER: "c11-app-1"
+      APP_OUTBOX_WORKER_HEALTH_STALE_AFTER: "10s"
+      APP_OUTBOX_WORKER_HEALTH_STARTUP_GRACE: "15s"
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:19091:9091"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9091/actuator/health/liveness"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+  app2:
+    image: phase2-c11-app:${C11_IMAGE_TAG}
+    container_name: c11-app-2
+    profiles: ["two-instance"]
+    environment:
+      <<: *app_environment
+      APP_OUTBOX_WORKER_OWNER: "c11-app-2"
+    ports:
+      - "127.0.0.1:28080:8080"
+      - "127.0.0.1:29091:9091"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9091/actuator/health/liveness"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+volumes:
+  c11-mysql-data:
