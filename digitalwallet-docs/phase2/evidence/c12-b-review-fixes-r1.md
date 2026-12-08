@@ -81,6 +81,14 @@ PASS, 25,491-byte backup, SHA-256
 `f3076c906a0f2a424a6f388c45e6b865677d8ebf245c9674d599caf707199e30`, restore + startup
 22,671 ms, 1/1 users and wallets.
 
+The final full PowerShell 7.7 run is preserved as `c12-b-operational-verification-r4.json`, source
+`95befdbb153e0d28eda193eddb7bf25467656b25`: mandatory PASS, 34,544-byte application backup,
+SHA-256 `f5a12fe6e32ee3b78bfce4c788b1c8bcefed545a1e532aafa9b5ef1959291956`, backup 1,871 ms,
+restore + startup 23,718 ms, Unicode preserved, all three failure paths rejected, and host management
+binding `127.0.0.1:19120`. Its embedded root-topology run also passed with a 25,491-byte backup,
+SHA-256 `3c8034dfc94ef3ad2ea6b6c9e56c0c89fece7f882c4af6c3f25e9777150fe075`, and restore + startup
+13,682 ms. Thus full binary backup/restore was executed on both PowerShell 5.1 (r3) and 7.7 (r4).
+
 ## Container-name audit
 
 | Classification | Reference | Decision |
@@ -100,4 +108,3 @@ instructions. No benchmark evidence was edited.
   follow-up owner: C00/provenance owner.
 - `digitalwallet-system/Dockerfile` still health-checks `/v3/api-docs`. Proposed follow-up owner:
   deployment/observability owner if OpenAPI is disabled. Neither item was changed in this review fix.
-

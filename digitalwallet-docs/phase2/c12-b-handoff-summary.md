@@ -11,7 +11,8 @@ C12-B is **PROPOSED / READY FOR A REVIEW**, not ACCEPTED. Start with:
   `evidence/c12-b-operational-verification-r1.json`
 - PR #20 review fixes: `evidence/c12-b-review-fixes-r1.md`, failed attempt
   `evidence/c12-b-operational-verification-r2.json`, and final PASS
-  `evidence/c12-b-operational-verification-r3.json`
+  `evidence/c12-b-operational-verification-r3.json` (PowerShell 5.1) plus
+  `evidence/c12-b-operational-verification-r4.json` (PowerShell 7.7)
 - Reproducible isolated harness: `../../operations/c12/README.md`
 
 Verified: clean deployment, strict migrations, business-flow seed, worker recovery, consistent
