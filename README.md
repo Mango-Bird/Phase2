@@ -14,6 +14,7 @@ reconciliation và observability. Nạp/rút tiền vẫn là mô phỏng nội 
 - [C00-B: baseline tải trước thay đổi Phase 2](benchmark/baseline.md).
 - [Khảo sát mã nguồn và vấn đề hiện trạng](digitalwallet-docs/phase2_assessment.md).
 - [C12-B: mục lục bàn giao vận hành](digitalwallet-docs/phase2/c12-b-handoff-summary.md).
+- [C12-A: nghiệm thu cuối và quyết định release/hoãn](digitalwallet-docs/phase2/contracts/C12-A-r1.md).
 - [Runbook triển khai và vận hành](digitalwallet-docs/phase2/runbooks/c12-b-operations-handoff.md).
 - [Checklist release/rollback cho C12-A](digitalwallet-docs/phase2/runbooks/c12-b-release-rollback-checklist.md).
 

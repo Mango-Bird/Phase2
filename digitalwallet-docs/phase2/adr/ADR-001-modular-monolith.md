@@ -1,6 +1,6 @@
 # ADR-001 — Ranh giới Modular Monolith
 
-Trạng thái: **DECIDED — C01-A candidate**, chờ A review/merge để trở thành ACCEPTED. Ngày: 17/11/2026.
+Trạng thái: **ACCEPTED — thiết kế C01-A đã merge và được A nghiệm thu cuối tại C12-A** (đã kiểm chứng qua ArchUnit/C03 và toàn bộ Phase 2 trên `main@02d9ed3`). Ngày tạo: 17/11/2026; ngày chấp thuận: 09/12/2026.
 
 Contract chi tiết và có ưu tiên khi đọc: [architecture-contracts.v1](../contracts/architecture-contracts-v1.md). Đây là quyết định thiết kế, chưa phải hành vi runtime đã triển khai. B không cần review PR của A.
 

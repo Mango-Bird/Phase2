@@ -1,6 +1,6 @@
 # C09-B observability contract proposal r1
 
-Status: **PROPOSED — NOT ACCEPTED**
+Status: **ACCEPTED (C12-A, 2026-12-09 — accepted by A in `C12-A-r1.md` following C09-A integration, QA10 PASS, and C11/C12 verification)**
 
 Owner of proposal: B (`TuanThanh06`)
 
