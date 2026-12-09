@@ -2,7 +2,8 @@
 
 Cải tiến kiến trúc backend ví điện tử theo hướng **Modular Monolith kết hợp Transactional Outbox**, tập trung vào khả năng bảo trì, độ tin cậy, khả năng phục hồi, khả năng quan sát và hiệu năng.
 
-Repository hiện chứa mã nguồn kế thừa từ Phase 1 và kế hoạch Phase 2. Kiến trúc đích chưa được triển khai. Nạp/rút tiền hiện là mô phỏng nội bộ.
+Repository hiện chứa backend Phase 2 theo modular monolith, transactional outbox/inbox,
+reconciliation và observability. Nạp/rút tiền vẫn là mô phỏng nội bộ; không tích hợp ngân hàng thật.
 
 ## Kế hoạch triển khai
 
@@ -12,6 +13,9 @@ Repository hiện chứa mã nguồn kế thừa từ Phase 1 và kế hoạch P
 - [C01-A: kiến trúc, public APIs, idempotency/event và schema contracts v1](digitalwallet-docs/phase2/contracts/architecture-contracts-v1.md).
 - [C00-B: baseline tải trước thay đổi Phase 2](benchmark/baseline.md).
 - [Khảo sát mã nguồn và vấn đề hiện trạng](digitalwallet-docs/phase2_assessment.md).
+- [C12-B: mục lục bàn giao vận hành](digitalwallet-docs/phase2/c12-b-handoff-summary.md).
+- [Runbook triển khai và vận hành](digitalwallet-docs/phase2/runbooks/c12-b-operations-handoff.md).
+- [Checklist release/rollback cho C12-A](digitalwallet-docs/phase2/runbooks/c12-b-release-rollback-checklist.md).
 
 Lộ trình tham khảo gồm 6 tuần, 13 đợt sửa C00–C12. A (chủ project) vừa code phần giao dịch/domain, vừa review/nghiệm thu và duy nhất có quyền merge. B phụ trách nền tảng/kiểm chứng, không cần review PR của A. Mọi PR phải có GitHub CI PASS trên commit mới nhất trước khi A merge. Mỗi đợt sửa cần có bằng chứng nghiệm thu theo contract.
 

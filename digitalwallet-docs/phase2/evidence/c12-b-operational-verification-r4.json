@@ -1,0 +1,121 @@
+{
+  "ticket": "C12-B",
+  "sourceSha": "95befdbb153e0d28eda193eddb7bf25467656b25",
+  "startedAt": "2026-12-08T19:14:42.9567914Z",
+  "environment": {
+    "dockerServer": "29.6.1",
+    "mysqlImage": "mysql:8.4",
+    "applicationImage": "phase2-c12-app:95befdbb153e0d28eda193eddb7bf25467656b25",
+    "topology": "isolated source and restore MySQL volumes; loopback-only HTTP/management ports",
+    "powerShellVersion": "7.7.0",
+    "powerShellEdition": "Core",
+    "dotNetRuntime": "11.0.0"
+  },
+  "checks": {
+    "cleanDeployment": "PASS",
+    "workerRecovery": {
+      "status": "PASS",
+      "pendingDuringOutage": 3,
+      "drainMilliseconds": 290
+    },
+    "monitoring": {
+      "status": "PASS",
+      "unauthenticatedPrometheusStatus": 401,
+      "containerAddress": "0.0.0.0",
+      "hostBinding": "127.0.0.1:19120"
+    },
+    "migrationValidation": {
+      "status": "PASS",
+      "versions": "1,2,3,4,6,7"
+    },
+    "backupRestore": {
+      "status": "PASS",
+      "bytes": 34544,
+      "sha256": "f5a12fe6e32ee3b78bfce4c788b1c8bcefed545a1e532aafa9b5ef1959291956",
+      "utf16Bom": false,
+      "backupDurationMilliseconds": 1871,
+      "restoreAndStartupDurationMilliseconds": 23718,
+      "dumpFailureRejected": true,
+      "checksumFailureRejected": true,
+      "restoreFailureRejected": true,
+      "unicodeRowsPreserved": 1,
+      "binaryColumnCoverage": "NOT_APPLICABLE_NO_BINARY_COLUMNS"
+    },
+    "dataPreservation": {
+      "status": "PASS",
+      "before": {
+        "users": 2,
+        "outbox": 5,
+        "wallets": 2,
+        "outboxDead": 0,
+        "outboxDone": 5,
+        "idempotency": 5,
+        "linkedBanks": 2,
+        "transactions": 5,
+        "notifications": 6,
+        "flywayVersions": "1,2,3,4,6,7",
+        "walletBalanceSum": 1475,
+        "reconciliationRuns": 1,
+        "transactionAmountSum": 1675,
+        "duplicateNotifications": 0,
+        "reconciliationFindings": 0,
+        "reconciliationBaselines": 1
+      },
+      "after": {
+        "users": 2,
+        "outbox": 5,
+        "wallets": 2,
+        "outboxDead": 0,
+        "outboxDone": 5,
+        "idempotency": 5,
+        "linkedBanks": 2,
+        "transactions": 5,
+        "notifications": 6,
+        "flywayVersions": "1,2,3,4,6,7",
+        "walletBalanceSum": 1475,
+        "reconciliationRuns": 1,
+        "transactionAmountSum": 1675,
+        "duplicateNotifications": 0,
+        "reconciliationFindings": 0,
+        "reconciliationBaselines": 1
+      }
+    },
+    "postRestoreSmoke": "PASS",
+    "idempotencyAfterRestore": {
+      "status": "PASS",
+      "transactionCount": 5
+    },
+    "reconciliation": {
+      "healthyStatus": "COMPLETED",
+      "healthyFindings": 0,
+      "discrepancyStatus": "COMPLETED",
+      "discrepancyFindings": 1
+    },
+    "rootCompose": {
+      "status": "PASS",
+      "services": "mysql,app",
+      "containerManagementAddress": "0.0.0.0",
+      "hostManagementBinding": "127.0.0.1:19122",
+      "livenessStatus": 200,
+      "readinessStatus": 200,
+      "unauthenticatedPrometheusStatus": 401,
+      "authenticatedPrometheusStatus": 200,
+      "backupBytes": 25491,
+      "backupSha256": "3c8034dfc94ef3ad2ea6b6c9e56c0c89fece7f882c4af6c3f25e9777150fe075",
+      "backupDurationMilliseconds": 1016,
+      "restoreAndStartupDurationMilliseconds": 13682,
+      "usersBefore": 1,
+      "usersAfter": 1,
+      "walletsBefore": 1,
+      "walletsAfter": 1
+    },
+    "deadReplay": {
+      "status": "VERIFIED_BY_C07_INTEGRATION_GATE",
+      "limitation": "No approved production CLI/HTTP adapter exists; direct SQL replay is forbidden.",
+      "test": "OutboxWorkerInboxIntegrationTest.poisonMovesToDeadDoesNotBlockValidEventAndConcurrentAdminReplayIsAuditedOnce"
+    }
+  },
+  "failures": [],
+  "completedAt": "2026-12-08T19:17:47.4536140Z",
+  "mandatoryPassed": true
+}

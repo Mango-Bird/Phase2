@@ -1,0 +1,22 @@
+﻿{
+    "ticket":  "C12-B",
+    "sourceSha":  "f2e46ba3071799356400010f1e725549462b6eaf",
+    "startedAt":  "2026-12-08T19:07:22.1247083Z",
+    "environment":  {
+                        "dockerServer":  "29.6.1",
+                        "mysqlImage":  "mysql:8.4",
+                        "applicationImage":  "phase2-c12-app:f2e46ba3071799356400010f1e725549462b6eaf",
+                        "topology":  "isolated source and restore MySQL volumes; loopback-only HTTP/management ports",
+                        "powerShellVersion":  "5.1.26100.10068",
+                        "powerShellEdition":  "Desktop",
+                        "dotNetRuntime":  "4.0.30319.42000"
+                    },
+    "checks":  {
+                   "cleanDeployment":  "PASS"
+               },
+    "failures":  [
+                     " Container c12b-handoff-source-app-run-81059e91e904 Creating "
+                 ],
+    "completedAt":  "2026-12-08T19:08:18.9256723Z",
+    "mandatoryPassed":  false
+}

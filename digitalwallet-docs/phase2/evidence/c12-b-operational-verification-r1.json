@@ -1,0 +1,89 @@
+{
+  "ticket": "C12-B",
+  "sourceSha": "55132039df442328b46f0eaf4b566223bfe0a513",
+  "startedAt": "2026-12-08T13:47:45.1370203Z",
+  "environment": {
+    "dockerServer": "29.6.1",
+    "mysqlImage": "mysql:8.4",
+    "applicationImage": "phase2-c12-app:55132039df442328b46f0eaf4b566223bfe0a513",
+    "topology": "isolated source and restore MySQL volumes; loopback-only HTTP/management ports"
+  },
+  "checks": {
+    "cleanDeployment": "PASS",
+    "workerRecovery": {
+      "status": "PASS",
+      "pendingDuringOutage": 1,
+      "drainMilliseconds": 246
+    },
+    "monitoring": "PASS",
+    "migrationValidation": {
+      "status": "PASS",
+      "versions": "1,2,3,4,6,7"
+    },
+    "backupRestore": {
+      "status": "PASS",
+      "bytes": 34533,
+      "sha256": "2fba7c65260ef4991a9933c0685f40af5213d3f2fb9969fb5ea5933016949e1e",
+      "backupDurationMilliseconds": 276,
+      "restoreAndStartupDurationMilliseconds": 26365
+    },
+    "dataPreservation": {
+      "status": "PASS",
+      "before": {
+        "users": 2,
+        "outbox": 5,
+        "wallets": 2,
+        "outboxDead": 0,
+        "outboxDone": 5,
+        "idempotency": 5,
+        "linkedBanks": 2,
+        "transactions": 5,
+        "notifications": 6,
+        "flywayVersions": "1,2,3,4,6,7",
+        "walletBalanceSum": 1475,
+        "reconciliationRuns": 1,
+        "transactionAmountSum": 1675,
+        "duplicateNotifications": 0,
+        "reconciliationFindings": 0,
+        "reconciliationBaselines": 1
+      },
+      "after": {
+        "users": 2,
+        "outbox": 5,
+        "wallets": 2,
+        "outboxDead": 0,
+        "outboxDone": 5,
+        "idempotency": 5,
+        "linkedBanks": 2,
+        "transactions": 5,
+        "notifications": 6,
+        "flywayVersions": "1,2,3,4,6,7",
+        "walletBalanceSum": 1475,
+        "reconciliationRuns": 1,
+        "transactionAmountSum": 1675,
+        "duplicateNotifications": 0,
+        "reconciliationFindings": 0,
+        "reconciliationBaselines": 1
+      }
+    },
+    "postRestoreSmoke": "PASS",
+    "idempotencyAfterRestore": {
+      "status": "PASS",
+      "transactionCount": 5
+    },
+    "reconciliation": {
+      "healthyStatus": "COMPLETED",
+      "healthyFindings": 0,
+      "discrepancyStatus": "COMPLETED",
+      "discrepancyFindings": 1
+    },
+    "deadReplay": {
+      "status": "VERIFIED_BY_C07_INTEGRATION_GATE",
+      "limitation": "No approved production CLI/HTTP adapter exists; direct SQL replay is forbidden.",
+      "test": "OutboxWorkerInboxIntegrationTest.poisonMovesToDeadDoesNotBlockValidEventAndConcurrentAdminReplayIsAuditedOnce"
+    }
+  },
+  "failures": [],
+  "completedAt": "2026-12-08T13:49:47.3780145Z",
+  "mandatoryPassed": true
+}
