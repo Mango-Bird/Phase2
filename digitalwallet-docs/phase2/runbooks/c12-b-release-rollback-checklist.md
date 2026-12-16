@@ -1,21 +1,21 @@
 # C12-B Release and rollback checklist for C12-A
 
-**Decision owner: A. Current recommendation: NO-GO.** C12-B does not approve a release.
+**Decision owner: A (`Mango-Bird`). Formal C12-A decision (2026-12-09): NO-GO (Deferred Release).** See [`C12-A-r1.md`](../contracts/C12-A-r1.md).
 
 ## GO/NO-GO checklist
 
-- [ ] Record exact target SHA and image digest/source fingerprint.
-- [ ] Every required contract is ACCEPTED by its owner/reviewer; PROPOSED is not equivalent.
-- [ ] Required `Backend build and test` is SUCCESS on that exact SHA.
-- [ ] Migration preflight/history/checksums match a supported path; backup checksum and restore test
-      are recorded; `baselineOnMigrate=false`, `outOfOrder=false`, `ddl-auto=validate`.
-- [ ] Secret scan/config review: unique JWT secret, protected DB credentials, private management
+- [x] Record exact target SHA and image digest/source fingerprint (`main@02d9ed3`, recorded in `C12-A-r1.md`).
+- [ ] Every required contract is ACCEPTED by its owner/reviewer; PROPOSED is not equivalent. *(ADR-001..004, C00–C10, C12-B are ACCEPTED; **C11-B QA08 remains NOT ACCEPTED** due to `C11-PERF-01`.)*
+- [x] Required `Backend build and test` is SUCCESS on that exact SHA (run `48222767928`, 371/371 PASS).
+- [x] Migration preflight/history/checksums match a supported path; backup checksum and restore test
+      are recorded (`r3` PS 5.1 & `r4` PS 7.7); `baselineOnMigrate=false`, `outOfOrder=false`, `ddl-auto=validate`.
+- [x] Secret scan/config review: unique JWT secret, protected DB credentials, private management
       listener, one approved worker-enabled instance.
-- [ ] Deployment smoke, readiness, worker health, Payment/idempotency/history/inbox pass.
-- [ ] QA01–QA10 evidence targets the integrated release configuration.
-- [ ] QA05/QA06 recovery evidence and QA09 reconciliation evidence remain applicable.
-- [ ] Known limitations and escalation owners are accepted.
-- [ ] **QA08 passes or A records an explicit contract-compliant disposition of C11-PERF-01.**
+- [x] Deployment smoke, readiness, worker health, Payment/idempotency/history/inbox pass.
+- [x] QA01–QA10 evidence targets the integrated release configuration.
+- [x] QA05/QA06 recovery evidence and QA09 reconciliation evidence remain applicable.
+- [x] Known limitations and escalation owners are accepted (recorded in `C12-A-r1.md`).
+- [ ] **QA08 passes or A records an explicit contract-compliant disposition of C11-PERF-01.** *(Blocked: `C11-PERF-01` is open and NOT waived; release deferred to post-tuning C11-B r2.)*
 
 Current matrix: QA01 PASS, QA02 PASS, QA03 PASS, QA04 PASS, QA05 PASS (retained combined-run failure
 also documented), QA06 PASS, QA07 PASS, **QA08 FAIL**, QA09 PASS, QA10 PASS. Therefore release is
