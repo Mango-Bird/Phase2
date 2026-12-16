@@ -37,7 +37,7 @@ USER appuser
 EXPOSE 8080 9091
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8080/v3/api-docs || exit 1
+    CMD curl -fsS http://127.0.0.1:9091/actuator/health/liveness || exit 1
 
 ENTRYPOINT ["java", \
     "-XX:+UseContainerSupport", \

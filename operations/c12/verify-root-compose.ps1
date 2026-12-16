@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ProjectPrefix = 'c12b-root-review',
     [string]$RootComposeFile = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'docker-compose.yml')
 )
@@ -56,13 +56,30 @@ function Invoke-RootScalar([string]$Project, [string]$EnvironmentFile, [string]$
         $output = $Sql | & docker compose --env-file $EnvironmentFile -p $Project -f $compose exec -T mysql sh -c @'
 set -eu
 umask 077
-cfg="$(mktemp)"
-trap 'rm -f "$cfg"' EXIT
-printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
-mysql --defaults-extra-file="$cfg" -N -B "$MYSQL_DATABASE"
+cfg=$(mktemp)
+trap 'rm -f $cfg' EXIT
+printf '[client]\nuser=\047' > $cfg
+printenv MYSQL_USER | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\npassword=\047' >> $cfg
+printenv MYSQL_PASSWORD | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\n' >> $cfg
+mysql --defaults-extra-file=$cfg -N -B $MYSQL_DATABASE
 '@
         if ($LASTEXITCODE -ne 0) { throw "Root Compose SQL failed: $Project" }
         return [long](@($output)[-1])
+    } finally {
+        if ($null -eq $previous) { Remove-Item Env:COMPOSE_ENV_FILE -ErrorAction SilentlyContinue }
+        else { $env:COMPOSE_ENV_FILE = $previous }
+    }
+}
+
+function Invoke-RootComposeOutput([string]$Project, [string]$EnvironmentFile, [string[]]$Arguments) {
+    $previous = $env:COMPOSE_ENV_FILE
+    try {
+        $env:COMPOSE_ENV_FILE = $EnvironmentFile.Replace('\', '/')
+        $output = & docker compose --env-file $EnvironmentFile -p $Project -f $compose @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "Root Compose failed (exit=$LASTEXITCODE): $Arguments" }
+        return ($output -join "`n").Trim()
     } finally {
         if ($null -eq $previous) { Remove-Item Env:COMPOSE_ENV_FILE -ErrorAction SilentlyContinue }
         else { $env:COMPOSE_ENV_FILE = $previous }
@@ -114,8 +131,8 @@ try {
         throw 'Root Compose authenticated Prometheus failed'
     }
 
-    $binding = (& docker compose --env-file $sourceEnv -p $sourceProject -f $compose port app 9091).Trim()
-    $address = (& docker compose --env-file $sourceEnv -p $sourceProject -f $compose exec -T app printenv MANAGEMENT_SERVER_ADDRESS).Trim()
+    $binding = Invoke-RootComposeOutput $sourceProject $sourceEnv @('port','app','9091')
+    $address = Invoke-RootComposeOutput $sourceProject $sourceEnv @('exec','-T','app','printenv','MANAGEMENT_SERVER_ADDRESS')
     if ($address -ne '0.0.0.0' -or $binding -notmatch '^127\.0\.0\.1:' -or
             $binding -match '^(0\.0\.0\.0|\[::\]):') { throw "Unsafe root management binding: $address/$binding" }
 
