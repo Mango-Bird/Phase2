@@ -39,7 +39,8 @@ set -eu
 umask 077
 cfg="$(mktemp)"
 trap 'rm -f "$cfg"' EXIT
-printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
+escape_cnf() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+printf '[client]\nuser="%s"\npassword="%s"\n' "$(escape_cnf "$MYSQL_USER")" "$(escape_cnf "$MYSQL_PASSWORD")" > "$cfg"
 db="${C12_TARGET_DATABASE:-$MYSQL_DATABASE}"
 test -n "$db"
 mysqldump --defaults-extra-file="$cfg" --single-transaction --routines --triggers --events --hex-blob --no-tablespaces --result-file="$C12_DUMP_PATH" "$db"
