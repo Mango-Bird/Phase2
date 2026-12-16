@@ -3,8 +3,6 @@ package sa.uet.digitalwallet_system.platform.outbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import sa.uet.digitalwallet_system.platform.api.observability.CorrelationIdProvider;
 import sa.uet.digitalwallet_system.platform.api.outbox.*;
 
@@ -16,13 +14,20 @@ import java.util.*;
 
 @Component
 public class JdbcOutboxWorkerStore {
+    private final OutboxWorkerDataSource workerDataSource;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
-    public JdbcOutboxWorkerStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public JdbcOutboxWorkerStore(OutboxWorkerDataSource workerDataSource) {
+        this.workerDataSource = workerDataSource;
+        this.jdbc = workerDataSource.jdbc();
+    }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public ClaimBatch claim(int batchSize, Duration lease, int maxAttempts, String owner) {
+        return workerDataSource.inNewTransaction(() -> claimInTransaction(batchSize, lease, maxAttempts, owner));
+    }
+
+    private ClaimBatch claimInTransaction(int batchSize, Duration lease, int maxAttempts, String owner) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT event_id, status, attempts
                 FROM outbox_events
@@ -65,8 +70,11 @@ public class JdbcOutboxWorkerStore {
         return new ClaimBatch(reservations, reclaimed, dead);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<OutboxClaim> activate(OutboxReservation reservation, Duration lease, int maxAttempts) {
+        return workerDataSource.inNewTransaction(() -> activateInTransaction(reservation, lease, maxAttempts));
+    }
+
+    private Optional<OutboxClaim> activateInTransaction(OutboxReservation reservation, Duration lease, int maxAttempts) {
         int changed = jdbc.update("""
                 UPDATE outbox_events SET attempts=attempts+1,
                     lease_until=DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ? MICROSECOND), last_error=NULL
@@ -79,9 +87,14 @@ public class JdbcOutboxWorkerStore {
         return Optional.of(new OutboxClaim(reservation.eventId(), reservation.token(), reservation.nextAttempt()));
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean process(OutboxClaim claim, Map<String, EventHandlerPort> handlers,
                            CorrelationIdProvider correlationIds) {
+        return Boolean.TRUE.equals(workerDataSource.inNewTransaction(
+                () -> processInTransaction(claim, handlers, correlationIds)));
+    }
+
+    private boolean processInTransaction(OutboxClaim claim, Map<String, EventHandlerPort> handlers,
+                                         CorrelationIdProvider correlationIds) {
         List<EventEnvelope> rows = jdbc.query("""
                 SELECT * FROM outbox_events
                 WHERE event_id=? AND status='CLAIMED' AND claim_token=?
@@ -106,8 +119,11 @@ public class JdbcOutboxWorkerStore {
         return true;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public FailureTransition fail(OutboxClaim claim, int maxAttempts, Duration delay, String safeError) {
+        return workerDataSource.inNewTransaction(() -> failInTransaction(claim, maxAttempts, delay, safeError));
+    }
+
+    private FailureTransition failInTransaction(OutboxClaim claim, int maxAttempts, Duration delay, String safeError) {
         List<Integer> attempts = jdbc.query("""
                 SELECT attempts FROM outbox_events
                 WHERE event_id=? AND status='CLAIMED' AND claim_token=? AND attempts=? FOR UPDATE
