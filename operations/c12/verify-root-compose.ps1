@@ -56,10 +56,14 @@ function Invoke-RootScalar([string]$Project, [string]$EnvironmentFile, [string]$
         $output = $Sql | & docker compose --env-file $EnvironmentFile -p $Project -f $compose exec -T mysql sh -c @'
 set -eu
 umask 077
-cfg="$(mktemp)"
-trap 'rm -f "$cfg"' EXIT
-printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
-mysql --defaults-extra-file="$cfg" -N -B "$MYSQL_DATABASE"
+cfg=$(mktemp)
+trap 'rm -f $cfg' EXIT
+printf '[client]\nuser=\047' > $cfg
+printenv MYSQL_USER | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\npassword=\047' >> $cfg
+printenv MYSQL_PASSWORD | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\n' >> $cfg
+mysql --defaults-extra-file=$cfg -N -B $MYSQL_DATABASE
 '@
         if ($LASTEXITCODE -ne 0) { throw "Root Compose SQL failed: $Project" }
         return [long](@($output)[-1])

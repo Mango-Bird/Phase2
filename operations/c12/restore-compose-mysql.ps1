@@ -35,13 +35,16 @@ try {
     & docker compose @environmentArgs -p $Project -f $compose exec -T -e "C12_RESTORE_PATH=$containerPath" @databaseArgs $Service sh -c @'
 set -eu
 umask 077
-cfg="$(mktemp)"
-trap 'rm -f "$cfg"' EXIT
-escape_cnf() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
-printf '[client]\nuser="%s"\npassword="%s"\n' "$(escape_cnf "$MYSQL_USER")" "$(escape_cnf "$MYSQL_PASSWORD")" > "$cfg"
-db="${C12_TARGET_DATABASE:-$MYSQL_DATABASE}"
+cfg=$(mktemp)
+trap 'rm -f $cfg' EXIT
+printf '[client]\nuser=\047' > $cfg
+printenv MYSQL_USER | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\npassword=\047' >> $cfg
+printenv MYSQL_PASSWORD | sed -e 's/\\/\\\\/g' -e s/\'/\\\\\'/g | tr -d '\r\n' >> $cfg
+printf '\047\n' >> $cfg
+db=${C12_TARGET_DATABASE:-$MYSQL_DATABASE}
 test -n "$db"
-mysql --defaults-extra-file="$cfg" "$db" < "$C12_RESTORE_PATH"
+mysql --defaults-extra-file=$cfg $db < $C12_RESTORE_PATH
 '@
     if ($LASTEXITCODE -ne 0) { throw "Restore import failed for $Project/$Service" }
     return $verified

@@ -148,7 +148,7 @@ Copy-Item .env.example .env
 docker compose up -d --build
 ```
 
-- Nginx Gatekeeper & Throttling Proxy: `http://127.0.0.1:8088` (kiểm thử nhanh Gatekeeper 403 + Throttling 429 bằng `.\operations\nginx\test-throttling.ps1`)
+- Nginx Gatekeeper & Throttling Proxy: `http://127.0.0.1:8088` (kiểm thử nhanh Gatekeeper 403 + Throttling 429 bằng `.\operations\nginx\test-throttling.ps1`). Lưu ý: `docker-compose.yml` vẫn giữ cổng `127.0.0.1:8080` của `app` cho môi trường dev và script kiểm chứng local; khi triển khai thực tế cần đóng cổng `8080` của `app` ra ngoài để ép toàn bộ traffic đi qua `gateway`.
 - Swagger UI (trực tiếp app dev): [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 - Health check nội bộ (chỉ mở trên localhost): `http://127.0.0.1:9091/actuator/health/liveness` và `http://127.0.0.1:9091/actuator/health/readiness`
 
