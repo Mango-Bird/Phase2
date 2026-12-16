@@ -1,13 +1,13 @@
 package sa.uet.digitalwallet_system.notification.adapter.in.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import sa.uet.digitalwallet_system.notification.api.NotificationKind;
 import sa.uet.digitalwallet_system.platform.api.events.PaymentCompletedV1;
 import sa.uet.digitalwallet_system.platform.api.events.PaymentEventType;
 import sa.uet.digitalwallet_system.platform.api.outbox.EventEnvelope;
 import sa.uet.digitalwallet_system.platform.api.outbox.EventHandlerPort;
+import sa.uet.digitalwallet_system.platform.api.outbox.OutboxWorkerJdbcPort;
 
 @Component
 public final class PaymentCompletedNotificationHandler implements EventHandlerPort {
@@ -16,10 +16,10 @@ public final class PaymentCompletedNotificationHandler implements EventHandlerPo
             VALUES (?, ?, 'IN_APP', ?, ?, UTC_TIMESTAMP(6))
             ON DUPLICATE KEY UPDATE event_id = VALUES(event_id)
             """;
-    private final JdbcTemplate jdbc;
+    private final OutboxWorkerJdbcPort jdbc;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
-    public PaymentCompletedNotificationHandler(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public PaymentCompletedNotificationHandler(OutboxWorkerJdbcPort jdbc) { this.jdbc = jdbc; }
 
     @Override public String eventType() { return PaymentCompletedV1.EVENT_TYPE; }
 
