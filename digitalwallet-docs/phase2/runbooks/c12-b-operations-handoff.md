@@ -130,13 +130,22 @@ Observed fixture size and times are evidence, not production RPO/RTO.
 
 Claim tokens fence stale owners. Never change token/status/attempts by SQL. A stale worker cannot
 release, retry or finish a row owned by a newer token. `DeadEventReplayApi` requires `ROLE_ADMIN`,
-audits and resets one event atomically. There is currently no approved CLI/HTTP adapter, so an
-operator must **stop and escalate to A/C07 owner**; do not replace the missing surface with SQL.
-The real-MySQL acceptance test is:
+audits and resets one event atomically. Operators can invoke the opt-in non-web CLI command
+`OutboxDeadReplayCommand` (which verifies the actor's actual `ROLE_ADMIN` in `users` via Spring
+Security `@PreAuthorize` without exposing any public HTTP endpoint):
+
+```powershell
+docker compose run --rm -T --no-deps -e APP_OUTBOX_WORKER_ENABLED=false app `
+  --spring.main.web-application-type=none `
+  --app.outbox.replay.event-id=<DEAD_EVENT_UUID> `
+  --app.outbox.replay.actor-id=<ADMIN_USER_ID>
+```
+
+The real-MySQL acceptance tests are:
 
 ```powershell
 cd digitalwallet-system
-.\gradlew.bat test --tests 'sa.uet.digitalwallet_system.platform.outbox.OutboxWorkerInboxIntegrationTest.poisonMovesToDeadDoesNotBlockValidEventAndConcurrentAdminReplayIsAuditedOnce' --no-daemon
+.\gradlew.bat test --tests 'sa.uet.digitalwallet_system.platform.outbox.OutboxWorkerInboxIntegrationTest.poisonMovesToDeadDoesNotBlockValidEventAndConcurrentAdminReplayIsAuditedOnce' --tests 'sa.uet.digitalwallet_system.platform.outbox.OutboxDeadReplayCommandIntegrationTest' --no-daemon
 ```
 
 It verifies denied non-admin access, one winner under concurrent admin replay, audit, valid state

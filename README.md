@@ -115,8 +115,7 @@ Nhóm giữ nguyên cấu hình tải từ bài đo baseline Phase 1 (`C00-B`) �
 Tại mốc nghiệm thu [C12-A](digitalwallet-docs/phase2/contracts/C12-A-r1.md), nhóm quyết định **hoãn release (NO-GO)** vì nút cổ chai hiệu năng `C11-PERF-01` (QA08 FAIL) và xác định lộ trình cải tiến kiến trúc tiếp theo như sau:
 
 1. **Chạy lại benchmark vòng r2 cho `C11-PERF-01` sau khi tách Bulkhead pool:** đã tách riêng `outbox-worker-pool` (`APP_OUTBOX_WORKER_MAX_POOL_SIZE=4`) khỏi pool chính của Payment (`DB_MAX_POOL_SIZE=10`). Bước tiếp theo là chạy lại chiến dịch C11-B r2 (nên tách máy chạy k6 khỏi máy SUT nếu có thể) để xác minh mức cải thiện p95 và đóng blocker QA08.
-2. **Hoàn thiện giao diện vận hành cho DEAD replay:** bổ sung CLI hoặc admin HTTP adapter cho `DeadEventReplayApi` (vẫn giữ bắt buộc `ROLE_ADMIN`, kiểm tra trạng thái và ghi audit) để thay thế bước escalate thủ công hiện tại.
-3. **Mở rộng tích hợp ngân hàng thật và sổ kép (nếu phát triển tiếp thành sản phẩm thực tế):** thêm `BankGatewayPort` theo mô hình bất đồng bộ (trạng thái `PENDING`/`SUCCEEDED`/`FAILED`, callback idempotent, tuyệt đối không giữ DB transaction khi gọi mạng ngoài) và bổ sung bảng bút toán sổ kép (double-entry ledger).
+2. **Mở rộng tích hợp ngân hàng thật và sổ kép (nếu phát triển tiếp thành sản phẩm thực tế):** thêm `BankGatewayPort` theo mô hình bất đồng bộ (trạng thái `PENDING`/`SUCCEEDED`/`FAILED`, callback idempotent, tuyệt đối không giữ DB transaction khi gọi mạng ngoài) và bổ sung bảng bút toán sổ kép (double-entry ledger). *(Lưu ý: giới hạn vận hành DEAD replay đã được đóng bằng lệnh non-web CLI `OutboxDeadReplayCommand` kiểm tra `ROLE_ADMIN` thực tế trong DB và ghi bảng `outbox_replay_audit`.)*
 
 ## 4. Cấu trúc repository
 
