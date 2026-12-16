@@ -18,6 +18,7 @@ import sa.uet.digitalwallet_system.payment.api.TopupInput;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -85,17 +86,26 @@ class OutboxWorkerBulkheadIntegrationTest {
         assertThat(workerPool.getPoolName()).isEqualTo(OutboxWorkerDataSource.POOL_NAME);
         assertThat(workerPool.getMaximumPoolSize()).isEqualTo(4);
         assertThat(workerPool.getMinimumIdle()).isZero();
+        assertThat(workerPool.getConnectionTimeout()).isEqualTo(5_000L);
 
         assertThat(meterRegistry.find("hikaricp.connections.max")
                 .tag("pool", OutboxWorkerDataSource.POOL_NAME).gauge()).isNotNull();
 
         assertThatThrownBy(() -> new OutboxWorkerDataSource(
                 MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword(),
-                "com.mysql.cj.jdbc.Driver", 0, new EmptyMeterRegistryProvider()))
+                "com.mysql.cj.jdbc.Driver", 0, Duration.ofSeconds(5), new EmptyMeterRegistryProvider()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new OutboxWorkerDataSource(
                 MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword(),
-                "com.mysql.cj.jdbc.Driver", 17, new EmptyMeterRegistryProvider()))
+                "com.mysql.cj.jdbc.Driver", 17, Duration.ofSeconds(5), new EmptyMeterRegistryProvider()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new OutboxWorkerDataSource(
+                MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword(),
+                "com.mysql.cj.jdbc.Driver", 4, Duration.ofMillis(100), new EmptyMeterRegistryProvider()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new OutboxWorkerDataSource(
+                MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword(),
+                "com.mysql.cj.jdbc.Driver", 4, Duration.ofSeconds(30), new EmptyMeterRegistryProvider()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
